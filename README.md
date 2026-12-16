@@ -3,7 +3,7 @@
 Browser-based engineering tools for Building Operation (EcoStruxure / SmartStruxure) projects:
 
 - **Upgrade Validator**: prove an SBO → EBO upgrade lost nothing and fill in the Database Validation Check List.
-- **Binding Studio**: propose the bindings an application needs from WorkStation XML exports in one reviewed step — internal variables as the hub (fed by Modbus, IO, program outputs or any point; feeding field outputs), alarms, trend logs, program inputs, graphics, and copying an old graphic's or program's bindings onto its replacement — including names that are similar but not equal, and validate every binding in the project.
+- **Binding Studio**: propose the bindings an application needs from WorkStation XML exports in one reviewed step — internal variables as the hub (fed by Modbus, IO, program outputs or any point; feeding field outputs), alarms, trend logs, program inputs, graphics, copying an old graphic's or program's bindings onto its replacement, replicating one bound unit (FCU, fan, zone) to its siblings or generating new units from it, and binding a whole new system like an already bound one in one click (**Bind automatically** with a reference system) — including names that are similar but not equal, and validate every binding in the project or in a whole server backup.
 
 > **Your backups never leave your computer.** Files are opened with JavaScript inside the browser tab. There is no upload, no server-side processing, no analytics and no third-party script (libraries are bundled in `vendor/`). The page's Content-Security-Policy blocks outgoing connections.
 
@@ -52,12 +52,14 @@ The overall verdict is **PASS** (nothing differs), **REVIEW** (nothing lost, dif
 
 ## Binding Studio
 
-Works on EBO WorkStation XML exports (ObjectSet) of one server: the **Application** export, every **Modbus** export (TCP client, RTU master, local/slave), and objects exported alone (one graphic, one program folder). Use **Special** exports: they keep existing references.
+Works on EBO WorkStation XML exports (ObjectSet) of one server: the **Application** export, every **Modbus** export (TCP client, RTU master, local/slave), and objects exported alone (one graphic, one program folder). Use **Special** exports: they keep existing references. A **server backup** (`.xbk`, or the `.zip` holding it) can be added as the whole server, read-only: it validates every binding of the server and gives the context for the exports you bind.
+
+Step-by-step instructions for every workflow and folder layout: [`context/tools/binding-studio-workflow.md`](context/tools/binding-studio-workflow.md).
 
 1. **Project & inventory**: add the exports; see objects, references and types per file and the existing graph findings. Each export's **location** (the folder it was exported from) is inferred and can be corrected; an object exported alone replaces its copy in the larger export, so its bindings are written into its own file.
-2. **Binding rules**: find evidence-ranked suggestions (each one test-planned on your exports) or write rules: workflow, in four sections: **into internal variables** (Modbus read, device status, IO input, program output, any point), **out to field devices** (Modbus local, Modbus command, IO output), **used by the application** (alarm, trend log, program input, graphic) and **copy bindings from a reference** (an old graphic or program onto its replacement, slot by slot); source and destination container, exact / normalized / similar matching, required prefix/suffix, explicit name map, DeltaFilter / Retransmit / TransferRate. Load and save mapping files (3.0 and 4.0 formats).
+2. **Binding rules**: find evidence-ranked suggestions (each one test-planned on your exports) or write rules: workflow, in four sections: **into internal variables** (Modbus read, device status, IO input, program output, any point), **out to field devices** (Modbus local, Modbus command, IO output), **used by the application** (alarm, trend log, program input, graphic) and **copy** (bindings from a reference graphic or program onto its replacement, slot by slot; or **replicate a unit**: another FCU, fan or zone takes the template unit's bindings with its equipment tag swapped); source and destination container, exact / normalized / similar matching, required prefix/suffix, explicit name map, DeltaFilter / Retransmit / TransferRate. Load and save mapping files (3.0 and 4.0 formats). **Generate units from a template**: from one bound unit exported alone, new units as XML files ready to import, with the tag swapped in names and references.
 3. **Review & export**: every destination gets a decision with how it matched (exact, normalized, without equipment words, last part of the name, similar, your choice) (proposed, already bound, occupied, unmatched, ambiguous, upstream missing, unsupported role, cycle). For ambiguous rows, open the row and **Use this source** on one of the candidates; the choice is kept in the rule and the mapping file. Select proposals, **Validate selection** (writes the references into copies, audits the XML and shows the diff), acknowledge warnings, **Export package** (ZIP with the bound XML, manifest, diff and import notes).
-4. **Validate all bindings**: 25 rules over every reference (graph, references, Modbus wiring and register configuration, internal variables, programs, graphics, alarms, trend logs), coverage of graphic and program members, CSV download.
+4. **Validate all bindings**: 29 rules over every reference (including deleted targets and units that differ from their siblings or read another unit's object) (graph, references, Modbus wiring and register configuration, internal variables, programs, graphics, alarms, trend logs), coverage of graphic and program members, CSV download.
 
 Guarantees: inputs are never changed; existing references are never overwritten, removed or moved; only the selected references are added, and removing them must give back the original document exactly; unknown types are never written. Test the package in a WorkStation/PCT copy before deployment.
 
@@ -124,7 +126,7 @@ The site is static files: `index.html`, `assets/`, `src/`, `vendor/`. There is n
 - Objects on other servers cannot be checked from a single-server backup; they are listed as external references.
 - Checked against SmartStruxure 1.9 and EBO 7.1 backups of AS-P / AS-P-3 servers.
 - Trend and event history databases are not compared.
-- Binding Studio is verified offline on 7.1.1.132 and 7.1.2.171 exports; a package must still be imported into a test WorkStation/PCT before deployment.
+- Binding Studio is verified offline on 7.1.1.132 and 7.1.2.171 exports and backups; a package, and a generated unit, must still be imported into a test WorkStation/PCT before deployment.
 
 ## Disclaimer
 

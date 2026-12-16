@@ -5,7 +5,7 @@
 // An endpoint is { path, property }. A binding is
 // { source: Endpoint, destination: Endpoint, reference, attributes: [[name, value], ...] (sorted) }.
 
-export const TOOL_VERSION = "4.1.0";
+export const TOOL_VERSION = "4.5.0";
 
 /** "/Site/Application" -> ["Site", "Application"] */
 export function absolute(value) {
@@ -73,6 +73,8 @@ export function relative(owner, source) {
 export const SCOPE_DEFAULTS = Object.freeze({
   matching: "exact",
   name_map: [], // [[destination name, source name or "/full/path"], ...]
+  tag_map: [], // replicate_equipment: [[template tag, unit tag], ...] replaces the derived tag
+  unit_map: [], // from_reference: [[reference unit name, unit name], ...] for a folder holding several units
   dest_prefix: "",
   dest_suffix: "",
   source_prefix: "",
@@ -105,6 +107,8 @@ export function makeScope(source, destination, scenario, options = {}) {
     ...SCOPE_DEFAULTS,
     ...options,
     name_map: (options.name_map || []).map((p) => [...p]),
+    tag_map: (options.tag_map || []).map((p) => [...p]),
+    unit_map: (options.unit_map || []).map((p) => [...p]),
   };
 }
 
@@ -120,6 +124,16 @@ export function scopeFromDict(s) {
       throw new Error("name_map must be a list of [destination, source] pairs");
     options.name_map = s.name_map.map(([d, x]) => [String(d), String(x)]);
   }
+  if (s.tag_map !== undefined) {
+    if (!Array.isArray(s.tag_map) || !s.tag_map.every((p) => Array.isArray(p) && p.length === 2))
+      throw new Error("tag_map must be a list of [template tag, unit tag] pairs");
+    options.tag_map = s.tag_map.map(([a, b]) => [String(a), String(b)]);
+  }
+  if (s.unit_map !== undefined) {
+    if (!Array.isArray(s.unit_map) || !s.unit_map.every((p) => Array.isArray(p) && p.length === 2))
+      throw new Error("unit_map must be a list of [reference unit, unit] pairs");
+    options.unit_map = s.unit_map.map(([a, b]) => [String(a), String(b)]);
+  }
   if (typeof s.scenario !== "string") throw new Error("Mapping entry has no scenario");
   return makeScope(tokens(s.source), tokens(s.destination), s.scenario, options);
 }
@@ -129,6 +143,8 @@ export function scopeToDict(s) {
   const out = { source: pathText(s.source), destination: pathText(s.destination), scenario: s.scenario };
   for (const k of TEXT_FIELDS) out[k] = s[k];
   out.name_map = s.name_map.map((p) => [...p]);
+  if (s.tag_map?.length) out.tag_map = s.tag_map.map((p) => [...p]);
+  if (s.unit_map?.length) out.unit_map = s.unit_map.map((p) => [...p]);
   return out;
 }
 

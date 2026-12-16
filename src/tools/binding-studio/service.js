@@ -10,6 +10,8 @@ import { Project, WARNING_CODES } from "./planner.js";
 import { inferLocations } from "./location.js";
 import { TOOL_VERSION, absolute, endpointKey, endpointLabel, compareEndpoints, pathText, scopeToDict, scopeFromDict } from "./domain.js";
 import { patch } from "./patcher.js";
+import { readBackup, isBackupFile } from "./backup.js";
+import { generateUnits } from "./generate.js";
 
 export const LIMITS = Object.freeze({ files: 20, workspaceBytes: 128 * 1024 * 1024 });
 export const IMPORT_NOTES =
@@ -21,16 +23,11 @@ export const IMPORT_NOTES =
   "This package adds only the selected references; it does not relocate or delete objects.\n";
 
 /**
- * Build an immutable workspace from files. Invalid files are reported and left out;
- * an identical file supplied twice is ignored once (bug fix: 4.0 validated it twice).
- * Each export's real parent folder is inferred (see location.js) unless given in `locations`.
- * @param {{name: string, bytes: Uint8Array}[]} files
- * @param {{locations?: Record<string, string>}} [options] file name -> "/Server/Folder" overrides
- * @returns {Promise<{digest: string, files: object[], documents: object[], rejected: {name: string, message: string}[], ignored: string[], project: Project|null, error: string|null}>}
+ * Read a set of files (exports, at most one backup) and place each export in its real folder.
+ * Invalid files are reported and left out; an identical file supplied twice is ignored once.
  */
-export async function createWorkspace(files, { locations = {} } = {}) {
+async function readSet(files, { locations, backupEnv, idPrefix }) {
   if (files.length > LIMITS.files) throw new Error(`At most ${LIMITS.files} exports per workspace`);
-  if (files.reduce((n, f) => n + f.bytes.length, 0) > LIMITS.workspaceBytes) throw new Error("Exports exceed 128 MB in total");
   const accepted = [];
   const rejected = [];
   const ignored = [];
@@ -44,8 +41,17 @@ export async function createWorkspace(files, { locations = {} } = {}) {
     try {
       // Unique id per file (bug fix: 4.0 keyed documents by file name, and two exports
       // with the same name from different folders could be patched into the wrong file).
+      const id = `${idPrefix}${i + 1}`;
+      if (isBackupFile(f.name, f.bytes)) {
+        if (!backupEnv) throw new Error("Reading a backup needs the backup libraries (not loaded)");
+        if (accepted.some((x) => x.doc.readOnly)) throw new Error("Only one server backup per workspace");
+        const doc = await readBackup(f.bytes, { id, name: f.name, digest }, backupEnv);
+        digests.add(digest);
+        accepted.push({ ...f, digest, doc, located: "whole server (backup, read-only)" });
+        continue;
+      }
       const explicit = locations[f.name] ? absolute(locations[f.name]) : null;
-      const doc = readExport(f.bytes, { id: `doc${i + 1}`, name: f.name, digest, location: explicit });
+      const doc = readExport(f.bytes, { id, name: f.name, digest, location: explicit });
       digests.add(digest);
       accepted.push({ ...f, digest, doc, located: explicit ? "set by you" : "server root" });
     } catch (e) {
@@ -74,21 +80,77 @@ export async function createWorkspace(files, { locations = {} } = {}) {
   );
   place(inferLocations(accepted.map((f) => f.doc)));
   const documents = accepted.map((f) => f.doc);
-  let project = null;
   let error = null;
+  const backup = documents.find((d) => d.readOnly);
+  const foreign = backup && documents.find((d) => !d.readOnly && pathText(d.server) !== pathText(backup.server));
+  if (foreign) error = `${foreign.name} is from server ${pathText(foreign.server)}, the backup is ${pathText(backup.server)}`;
+  return { accepted, rejected, ignored, documents, error };
+}
+
+/**
+ * Build an immutable workspace from files. Each export's real parent folder is inferred (see
+ * location.js) unless given in `locations`. A server backup (.xbk, unit 12) is read whole and never
+ * written; at most one per set, and its server must be the exports' server.
+ * A reference system (unit 13): a bound backup or exports of a similar system, read into its own
+ * project; rules can bind like it; it is never written.
+ * @param {{name: string, bytes: Uint8Array}[]} files
+ * @param {{locations?: Record<string, string>, backupEnv?: object, referenceFiles?: {name: string, bytes: Uint8Array}[]}} [options]
+ *   locations: file name -> "/Server/Folder" overrides; backupEnv = { SQL, JSZip, gunzip } for reading backups
+ * @returns {Promise<object>} { digest, files, documents, rejected, ignored, project, error, reference }
+ */
+export async function createWorkspace(files, { locations = {}, backupEnv = null, referenceFiles = [] } = {}) {
+  const all = [...files, ...referenceFiles];
+  if (all.reduce((n, f) => n + f.bytes.length, 0) > LIMITS.workspaceBytes) throw new Error("Exports exceed 128 MB in total");
+  const main = await readSet(files, { locations, backupEnv, idPrefix: "doc" });
+  let reference = null;
+  if (referenceFiles.length) {
+    const ref = await readSet(referenceFiles, { locations, backupEnv, idPrefix: "ref" });
+    let project = null;
+    let error = ref.error;
+    try {
+      if (ref.documents.length && !error) project = new Project(ref.documents);
+    } catch (e) {
+      error = e.message;
+    }
+    reference = Object.freeze({
+      files: ref.accepted,
+      documents: ref.documents,
+      rejected: ref.rejected,
+      ignored: ref.ignored,
+      project,
+      error,
+    });
+  }
+  let project = null;
+  let error = main.error;
   try {
-    if (documents.length) project = new Project(documents);
+    if (main.documents.length && !error) project = new Project(main.documents, { reference: reference?.project });
   } catch (e) {
     error = e.message;
   }
   // The location is part of the identity: it changes paths and the references written.
-  const digest = await sha256Hex(accepted.map((f) => `${f.digest} ${pathText(f.doc.location)}`).join("\n"));
-  return Object.freeze({ digest, files: accepted, documents, rejected, ignored, project, error });
+  const identity = (f, tag = "") => `${tag}${f.digest} ${pathText(f.doc.location)}`;
+  const digest = await sha256Hex(
+    [...main.accepted.map((f) => identity(f)), ...(reference?.files || []).map((f) => identity(f, "reference "))].join("\n"),
+  );
+  return Object.freeze({
+    digest,
+    files: main.accepted,
+    documents: main.documents,
+    rejected: main.rejected,
+    ignored: main.ignored,
+    project,
+    error,
+    reference,
+  });
 }
+
+/** The project of a workspace, with its reference system (unit 13). */
+export const projectOf = (ws) => new Project(ws.documents, { reference: ws.reference?.project || null });
 
 /** Plan the rules and report the existing graph's issues. */
 export function preview(ws, scopes) {
-  const project = new Project(ws.documents);
+  const project = projectOf(ws);
   return { decisions: project.plan(scopes), issues: project.validate() };
 }
 
@@ -105,7 +167,7 @@ export const needsAcknowledgement = (issues) => issues.some((i) => WARNING_CODES
  * @returns {{outputs: {file: object, patched: object}[], edges: object[]}}
  */
 export function renderSelection(ws, scopes, selected) {
-  const project = new Project(ws.documents);
+  const project = projectOf(ws);
   const decisions = project.plan(scopes);
   if (project.validate().some((i) => !WARNING_CODES.has(i.code))) throw new Error("Existing graph has blocking validation findings");
   const available = new Map(decisions.filter((d) => d.status === "proposed").map((d) => [endpointKey(d.destination), d.binding]));
@@ -283,6 +345,71 @@ export async function buildPackage(ws, scopes, selected, { token, acknowledge = 
   return { bytes, fileName: `EBO-binding-package-${stamp}.zip` };
 }
 
+/**
+ * Generate equipment units from a template unit's export (unit 12) as a ZIP: one "<unit>.xml" per
+ * unit (import each into the template's parent folder), manifest.json and IMPORT_NOTES.txt.
+ * @param {string} templateName file name of the template export in the workspace
+ * @param {string[]} unitNames new unit folder names
+ */
+export async function generatePackage(ws, templateName, unitNames, { JSZip, tagMap = [], user = "", now = new Date() }) {
+  const file = ws.files.find((f) => f.name === templateName);
+  if (!file || file.doc.readOnly) throw new Error("Choose an XML export of one unit folder as the template");
+  if (!ws.project) throw new Error(ws.error || "No project");
+  const names = [...new Set(unitNames.map((n) => n.trim()).filter(Boolean))];
+  if (!names.length) throw new Error("Name at least one new unit");
+  const units = generateUnits(file.bytes, file.doc, names, ws.project, { tagMap });
+  const files = new Map();
+  const outputs = [];
+  for (const u of units) {
+    const name = `${u.name.replace(/[\\/:*?"<>|]/g, "_")}.xml`;
+    files.set(name, u.bytes);
+    outputs.push({
+      file: name,
+      unit: pathText(u.unit),
+      import_into: pathText(u.unit.slice(0, -1)),
+      sha256: await sha256Hex(u.bytes),
+      references: u.references,
+      retargeted: u.retargeted,
+      shared: u.shared,
+      left_out: u.dropped.map((d) => ({ object: pathText(d.path), property: d.property, missing_target: pathText(d.target) })),
+    });
+  }
+  const manifest = {
+    tool_version: TOOL_VERSION,
+    workflow: "generate_equipment",
+    status: "offline_validated_requires_workstation_acceptance",
+    created_utc: now.toISOString().replace(/\.\d+Z$/, "Z"),
+    created_by: user,
+    template: { file: file.name, sha256: file.digest, unit: pathText(file.doc.roots[0]) },
+    outputs,
+  };
+  const enc = (s) => new TextEncoder().encode(s);
+  files.set("manifest.json", enc(JSON.stringify(manifest, null, 2)));
+  files.set(
+    "IMPORT_NOTES.txt",
+    enc(
+      "Each XML file creates one new unit: a copy of the template unit with its equipment tag swapped in\n" +
+        "names, descriptions, values and references. Import each file into the folder named in manifest.json\n" +
+        "(import_into) on a backed-up test server first. References whose target did not exist are left out\n" +
+        "and listed per unit (left_out): bind them, or add the missing objects and replicate. Check the new\n" +
+        "unit's graphic, alarms and trends live before deployment.\n",
+    ),
+  );
+  const zip = new JSZip();
+  for (const [name, data] of files) zip.file(name, data, { date: now });
+  const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  const check = await JSZip.loadAsync(bytes);
+  for (const [name, data] of files) {
+    const back = await check.file(name)?.async("uint8array");
+    if (!back || back.length !== data.length || back.some((b, i) => b !== data[i])) throw new Error("Package verification failed");
+  }
+  const stamp = now
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d+Z$/, "Z");
+  return { bytes, fileName: `EBO-generated-units-${stamp}.zip`, units: outputs };
+}
+
 /** Rules -> mapping file text (4.0 form). */
 export const mappingToJson = (scopes) => JSON.stringify(scopes.map(scopeToDict), null, 2) + "\n";
 
@@ -330,6 +457,19 @@ export function decisionRows(project, decisions) {
       candidates: (d.candidates || []).map((c) => ({ ...c, path: pathText(c.path) + (c.property ? `#${c.property}` : "") })),
     };
   });
+}
+
+/**
+ * A proposal certain enough to select without asking (unit 13, "Bind automatically"): the same name
+ * (exact, ignoring case/separators, or the rule's prefix/suffix), the same object of a replicated or
+ * reference unit at its own path, or your explicit choice. Not certain, so left for review: similar
+ * names, objects found by name in another folder, the same element of a copied slot, and a task
+ * chosen because most programs use it.
+ */
+export function isCertain(row, scopes) {
+  if (row.status !== "proposed") return false;
+  if (scopes[row.rule]?.scenario === "program_task") return false;
+  return !row.match || row.match.score >= 0.95;
 }
 
 /** Containers for the rule pickers: every object that holds other objects. */

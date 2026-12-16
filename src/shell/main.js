@@ -6,7 +6,7 @@ import { html, render, qs } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { TOOLS, DEFAULT_TOOL, findTool } from "./registry.js";
 
-export const APP_VERSION = "2.3.0";
+export const APP_VERSION = "2.5.0";
 
 const nav = document.getElementById("app-nav");
 const band = document.getElementById("tool-band");

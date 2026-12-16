@@ -21,7 +21,7 @@ export const SCENARIO_LABELS = {
   },
   iv_to_output: {
     label: "Internal variable → Modbus command",
-    help: "BV writes a Modbus BinaryOutput (explicit only)",
+    help: "BV writes a Modbus BinaryOutput, AV writes an AnalogOutput (explicit only)",
     source: "Internal variable folder",
     destination: "Modbus device",
   },
@@ -82,6 +82,30 @@ Object.assign(SCENARIO_LABELS, {
     source: "Reference (bound) graphic or program",
     destination: "New graphic or program",
   },
+  graphic_links: {
+    label: "Graphic links → graphics",
+    help: "Link slots (… X.Link) open the graphic, trend log or schedule named X",
+    source: "Folder with the linked graphics (e.g. Application)",
+    destination: "Folder with the graphics that have links",
+  },
+  program_task: {
+    label: "Task → programs",
+    help: "Every Function Block / Script program in the folder runs on the chosen task",
+    source: "Task (e.g. /Server/System/Tasks/Task 1)",
+    destination: "Folder with the programs",
+  },
+  from_reference: {
+    label: "Bind like a reference system",
+    help: "A folder of this system takes every binding of the same folder in a bound similar system (unit names swapped when they differ)",
+    source: "Folder in the reference system",
+    destination: "Same folder in this system",
+  },
+  replicate_equipment: {
+    label: "Replicate a unit's bindings",
+    help: "Another unit (FCU, fan, zone) takes every binding of the template unit with its equipment tag swapped: A-01 → A-02",
+    source: "Template unit folder (fully bound)",
+    destination: "Other unit folder",
+  },
 });
 
 Object.freeze(SCENARIO_LABELS);
@@ -90,8 +114,11 @@ Object.freeze(SCENARIO_LABELS);
 export const WORKFLOW_SECTIONS = Object.freeze([
   { label: "Into internal variables", scenarios: ["tcp_to_iv", "device_status_to_iv", "io_to_iv", "program_output_to_iv", "point_to_iv"] },
   { label: "Out to field devices", scenarios: ["iv_to_local", "iv_to_output", "iv_to_io_output"] },
-  { label: "Used by the application", scenarios: ["point_to_alarm", "point_to_trend", "point_to_program", "point_to_graphic"] },
-  { label: "Copy", scenarios: ["copy_bindings"] },
+  {
+    label: "Used by the application",
+    scenarios: ["point_to_alarm", "point_to_trend", "point_to_program", "point_to_graphic", "graphic_links", "program_task"],
+  },
+  { label: "Copy", scenarios: ["from_reference", "copy_bindings", "replicate_equipment"] },
 ]);
 
 export const MATCH_LABELS = Object.freeze({
@@ -102,6 +129,8 @@ export const MATCH_LABELS = Object.freeze({
   context: "Without equipment words",
   segment: "Last part of name",
   similar: "Similar: review",
+  replicate: "Replicated",
+  reference: "Like the reference",
   explicit: "Your choice",
 });
 
@@ -114,6 +143,8 @@ export const STATUS_LABELS = Object.freeze({
   upstream_not_established: { label: "Upstream missing", tone: "error" },
   cycle: { label: "Feedback cycle", tone: "error" },
   unsupported_role: { label: "Unsupported role", tone: "error" },
+  export_needed: { label: "Export needed", tone: "neutral" },
+  other_unit: { label: "Another unit's object", tone: "warn" },
 });
 
 export const SEVERITY_LABELS = Object.freeze({
@@ -136,6 +167,7 @@ export const CATEGORY_LABELS = Object.freeze({
   trends: "Trend logs",
   modbus_read: "Modbus reads",
   modbus_write: "Modbus writes",
+  equipment: "Equipment units",
   other: "Other",
 });
 

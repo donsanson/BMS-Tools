@@ -32,7 +32,7 @@ export function inferLocations(documents, { twinsOnly = false } = {}) {
   const result = new Map();
   const unsettled = new Set(documents.filter((d) => atRoot(d) && hasDeeperTwin(d, documents)));
   for (const doc of documents) {
-    if (!atRoot(doc)) continue; // set explicitly or already placed
+    if (!atRoot(doc) || doc.readOnly) continue; // set explicitly, already placed, or a whole-server backup
     const others = documents.filter((d) => d !== doc && !unsettled.has(d) && pathKey(d.server) === pathKey(doc.server));
     if (!others.length || !doc.roots.length) continue;
     const otherObjects = new Map();
@@ -43,6 +43,7 @@ export function inferLocations(documents, { twinsOnly = false } = {}) {
     const parents = new Set();
     let matched = true;
     for (const root of rootObjects) {
+      // otherObjects is keyed by path, so the same object in a backup and in an export counts once.
       const twins = [...otherObjects.values()].filter(
         (o) => o.path.at(-1) === root.path.at(-1) && o.type === root.type && o.path.length > root.path.length,
       );

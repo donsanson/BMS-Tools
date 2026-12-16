@@ -45,14 +45,73 @@ export function stepBar(state) {
 }
 
 // ---------------------------------------------------------------- 1. project
-export function projectStep(state) {
+/** Step 1, second part (unit 13): a bound similar system the rules can copy. Read only. */
+function referencePanel(state, ui) {
+  const ref = state.workspace?.reference;
+  return html`<section class="panel">
+    <div class="panel-head">
+      <h2>Reference system</h2>
+      <span class="muted">optional</span>
+      <span class="spacer"></span>
+      ${ui.reference.length ? html`<button class="btn btn-ghost" data-action="clear-reference">${icon("x")}Remove reference</button>` : ""}
+    </div>
+    <div class="panel-body bs-stack">
+      ${
+        ref?.error
+          ? html`<div class="alert error" role="alert">
+              ${icon("alert")}
+              <div>${ref.error}</div>
+            </div>`
+          : ""
+      }
+      ${
+        ref?.rejected.length
+          ? html`<div class="alert error" role="alert">
+              ${icon("alert")}
+              <ul>
+                ${ref.rejected.map((r) => html`<li><strong>${r.name}</strong>: ${r.message}</li>`)}
+              </ul>
+            </div>`
+          : ""
+      }
+      ${
+        ref?.files.length
+          ? html`<ul class="bs-reflist">
+              ${ref.files.map(
+                (f) =>
+                  html`<li>
+                    <span class="bs-file">${icon("file")}${f.name}</span>
+                    <span class="muted"
+                      >${pathText(f.doc.location)} · ${fmtInt(f.doc.objects.length)} objects · ${fmtInt(f.doc.bindings.length)}
+                      bindings</span
+                    >
+                  </li>`,
+              )}
+            </ul>`
+          : ""
+      }
+      <label class="bs-drop bs-drop-compact" data-drop="reference">
+        <input type="file" accept=".xml,.xbk,.zip" multiple class="visually-hidden" data-change="reference-files" />
+        ${icon("upload")}<strong>${ref?.files.length ? "Replace the reference system" : "Drop a bound similar system here"}</strong>
+        <small
+          >A backup or exports of a system that is already bound and built the same way: same folders, same object names, unit names may
+          differ (Fan A-1 there, Fan B-1 here). "Bind automatically" then proposes this system's bindings like it. The reference is only
+          read, never changed.</small
+        >
+      </label>
+    </div>
+  </section>`;
+}
+
+export function projectStep(state, ui) {
   const ws = state.workspace;
-  const drop = html`<label class="bs-drop" data-drop>
-    <input type="file" accept=".xml" multiple class="visually-hidden" data-change="files" />
-    ${icon("upload")}<strong>Drop EBO XML exports here</strong>
+  const drop = html`<label class="bs-drop" data-drop="main">
+    <input type="file" accept=".xml,.xbk,.zip" multiple class="visually-hidden" data-change="files" />
+    ${icon("upload")}<strong>Drop EBO XML exports or a server backup here</strong>
     <small
       >or click to choose. Add the exports of one server: the Application export, Modbus exports (TCP client, RTU master, local), and any
-      folder or object exported on its own (a graphic, a program folder).</small
+      folder or object exported on its own (a graphic, a program folder). A server backup (.xbk) adds the whole server, read-only:
+      validation of every binding, and the context for the exports you bind.</small
     >
   </label>`;
   if (!ws)
@@ -144,20 +203,26 @@ export function projectStep(state) {
                   html`<tr>
                     <td><span class="bs-file">${icon("file")}${f.name}</span><small class="muted">${fmtMB(f.bytes.length)}</small></td>
                     <td>
-                      <input
-                        class="input bs-location"
-                        data-change="location"
-                        data-name="${f.name}"
-                        value="${pathText(f.doc.location)}"
-                        aria-label="Location of ${f.name}"
-                        spellcheck="false"
-                      />
+                      ${
+                        f.doc.readOnly
+                          ? html`<span class="bs-file">${pathText(f.doc.location)}</span>`
+                          : html`<input
+                              class="input bs-location"
+                              data-change="location"
+                              data-name="${f.name}"
+                              value="${pathText(f.doc.location)}"
+                              aria-label="Location of ${f.name}"
+                              spellcheck="false"
+                            />`
+                      }
                       <small class="muted"
                         >${f.located}${f.doc.unresolved.length ? ` · ${f.doc.unresolved.length} references cannot be resolved from here` : ""}</small
                       >
                     </td>
                     <td>${f.doc.version}</td>
-                    <td>${f.doc.exportMode === "Special" ? tone("ok", "Special") : tone("warn", "Standard")}</td>
+                    <td>
+                      ${f.doc.readOnly ? tone("info", "Backup") : f.doc.exportMode === "Special" ? tone("ok", "Special") : tone("warn", "Standard")}
+                    </td>
                     <td class="num">${fmtInt(f.doc.objects.length)}</td>
                     <td class="num">${fmtInt(f.doc.bindings.length)}</td>
                     <td class="num">${fmtInt(f.doc.types.length)}</td>
@@ -174,6 +239,7 @@ export function projectStep(state) {
         ${drop}
       </div>
     </section>
+    ${referencePanel(state, ui)}
     ${
       ws.project
         ? html`<section class="panel">
@@ -184,7 +250,8 @@ export function projectStep(state) {
               </p>
               <span class="spacer"></span>
               <button class="btn" data-action="step" data-step="4">${icon("shield")}Validate all bindings</button>
-              <button class="btn btn-primary" data-action="step" data-step="2">Continue to binding rules${icon("arrowRight")}</button>
+              <button class="btn" data-action="step" data-step="2">Write rules yourself${icon("arrowRight")}</button>
+              <button class="btn btn-primary" data-action="bind-auto">${icon("check")}Bind automatically</button>
             </div>
           </section>`
         : ""
@@ -200,6 +267,7 @@ function ruleSummary(s) {
     s.source_prefix && `source prefix "${s.source_prefix}"`,
     s.source_suffix && `source suffix "${s.source_suffix}"`,
     s.name_map.length && `${s.name_map.length} mapped`,
+    s.tag_map?.length && `tag ${s.tag_map.map(([a, b]) => `${a} → ${b}`).join(", ")}`,
     (s.delta_filter !== "0" || s.retransmit !== "0" || s.transfer_rate !== "10") &&
       `DF ${s.delta_filter} / RT ${s.retransmit} / TR ${s.transfer_rate}`,
   ]
@@ -238,7 +306,8 @@ export function rulesStep(state, ui) {
         <span class="muted">Each suggestion was test-planned on your exports. Commands to field outputs are never suggested.</span>
         <span class="spacer"></span>
         <button class="btn" data-action="suggest">${icon("search")}Find suggestions</button>
-        ${state.suggestions?.length ? html`<button class="btn btn-primary" data-action="accept-all">Add all ${state.suggestions.length}</button>` : ""}
+        ${state.suggestions?.length ? html`<button class="btn" data-action="accept-all">Add all ${state.suggestions.length}</button>` : ""}
+        <button class="btn btn-primary" data-action="bind-auto">${icon("check")}Bind automatically</button>
       </div>
       ${
         state.suggestions === null
@@ -246,7 +315,9 @@ export function rulesStep(state, ui) {
               ${icon("search")}<strong>No suggestions yet</strong
               ><span
                 >Find rules for every workflow automatically: Modbus and IO points, program outputs, alarms, trend logs, program inputs,
-                graphics, and copies from an already bound graphic or program.</span
+                tasks, graphics and their links, copies from an already bound unit, and the reference system when you added one. "Bind
+                automatically" also adds them all, builds the preview and selects only the certain proposals; similar names, moved objects
+                and tasks wait for your review. Nothing reads another unit's own object unless you choose it.</span
               >
             </div>`
           : !state.suggestions.length
@@ -353,6 +424,15 @@ export function rulesStep(state, ui) {
             >
             ${field("TransferRate", "transfer_rate", d.transfer_rate)}
             ${d.scenario === "device_status_to_iv" ? field("Status point name", "status_point", d.status_point) : ""}
+            ${
+              d.scenario === "replicate_equipment"
+                ? html`${field("Template tag (optional)", "tag_from", ui.tag[0], {
+                    placeholder: "e.g. A-01",
+                    hint: "Only when the tag cannot be read from the two folder names",
+                  })}
+                  ${field("…replaced by", "tag_to", ui.tag[1], { placeholder: "e.g. A-02" })}`
+                : ""
+            }
           </div>
           ${d.name_map.length ? html`<p class="muted">Mapped names: ${d.name_map.map(([a, b]) => `${a} ← ${b}`).join(", ")}</p>` : ""}
         </details>
@@ -412,7 +492,78 @@ export function rulesStep(state, ui) {
           Build binding preview${icon("arrowRight")}
         </button>
       </div>
-    </section>`;
+    </section>
+    ${generatePanel(state, ui)}`;
+}
+
+/** Template exports: one folder or object exported on its own (Special, so it carries its references). */
+export const templateFiles = (ws) =>
+  (ws?.files || []).filter((f) => !f.doc.readOnly && f.doc.exportMode === "Special" && f.doc.roots.length === 1);
+
+function generatePanel(state, ui) {
+  const files = templateFiles(state.workspace);
+  const g = ui.gen;
+  const names = [...g.picked, ...g.extra.split(",").map((x) => x.trim())].filter(Boolean);
+  return html`<section class="panel">
+    <div class="panel-head">
+      <h2>Generate units from a template</h2>
+      <span class="muted"
+        >New equipment (FCU, fan, zone) from one bound unit: its graphic, programs, alarms, trend logs and variables, with the equipment tag
+        swapped in names and references.</span
+      >
+    </div>
+    <div class="panel-body bs-stack">
+      ${
+        !files.length
+          ? html`<p class="muted bs-note">
+              Export one bound unit folder from WorkStation (Special), for example <strong>FCU 1-A-01</strong>, and add it on the project
+              step. Its siblings are then generated here, ready to import.
+            </p>`
+          : html`<label class="bs-field"
+                ><span>Template export (one unit folder)</span
+                ><select class="select" data-change="gen-file">
+                  <option value="">Choose…</option>
+                  ${files.map(
+                    (f) =>
+                      html`<option value="${f.name}" ${f.name === g.file ? html`selected` : ""}>
+                        ${f.name} — ${pathText(f.doc.roots[0])}
+                      </option>`,
+                  )}
+                </select></label
+              >
+              ${
+                g.file
+                  ? html`${
+                        g.candidates.length
+                          ? html`<fieldset class="bs-candidates">
+                              <legend>Units found on the server (their field points exist)</legend>
+                              ${g.candidates.map(
+                                (c) =>
+                                  html`<label class="bs-check"
+                                    ><input
+                                      type="checkbox"
+                                      data-change="gen-pick"
+                                      data-name="${c.name}"
+                                      ${g.picked.has(c.name) ? html`checked` : ""}
+                                    />
+                                    <strong>${c.name}</strong>
+                                    <small class="muted">${c.found} of ${c.tagged} outside references found</small></label
+                                  >`,
+                              )}
+                            </fieldset>`
+                          : html`<p class="muted">No sibling unit found automatically; type the new unit names.</p>`
+                      }
+                      ${field("More unit names (comma separated)", "gen-extra", g.extra, { placeholder: "e.g. FCU 1-A-02, FCU 1-B-01" })}
+                      <div class="bs-actions">
+                        <button class="btn btn-primary" data-action="generate" ${disabled(!names.length)}>
+                          ${icon("download")}Generate ${names.length || ""} unit${names.length === 1 ? "" : "s"} (ZIP)
+                        </button>
+                      </div>`
+                  : ""
+              }`
+      }
+    </div>
+  </section>`;
 }
 
 // ---------------------------------------------------------------- 3. review

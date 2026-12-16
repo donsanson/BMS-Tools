@@ -1,6 +1,6 @@
 {
   "name": "bms-tools",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "description": "Browser-based engineering tools for Building Operation (EcoStruxure / SmartStruxure) projects: Upgrade Validator and Binding Studio.",
   "type": "module",
   "license": "MIT",

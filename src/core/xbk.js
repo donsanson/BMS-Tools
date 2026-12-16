@@ -72,6 +72,19 @@ export async function openBackup(data, fileName, env, onProgress = () => {}) {
     dbSize: 0,
   };
   parseMarkers(names, info);
+  // Server path as the server names itself ("guid|/Server" lines; "me" holds its own guid).
+  // Separate field: newer backups have no ".servername" marker, and existing fields stay as they were.
+  info.systemServerPath = "";
+  try {
+    const me = (await zip.file("System/Names/me")?.async("string"))?.trim();
+    const table = (await zip.file("System/SystemServerNames")?.async("string")) || "";
+    for (const line of table.split(/\r?\n/)) {
+      const [guid, path] = line.split("|");
+      if (me && guid === me && path?.startsWith("/")) info.systemServerPath = path.trim();
+    }
+  } catch {
+    /* optional metadata */
+  }
   const dbFile = zip.file(DB_MEMBER);
   if (!dbFile) {
     throw new BackupError(`${fileName}: no ${DB_MEMBER} inside. This does not look like a Building Operation server backup.`);

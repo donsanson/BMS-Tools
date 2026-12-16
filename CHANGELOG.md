@@ -2,6 +2,37 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-09
+
+### Added
+
+- **Bind like a reference system**: add the backup (or exports) of a bound system built the same way as a second, read-only input. Each unit of the new system is bound like its nearest-named unit there (unit names swapped in every name; server may differ), and everything else like the same folder there; floor plans and other objects named after a unit follow its new name. Covers every binding kind the reference has, including names chosen by hand.
+- **Bind automatically**: one click finds the rules, adds them, builds the preview and selects only the certain proposals; similar names, moved objects, inferred tasks and default alarm properties wait for your review.
+- **Never assume**: a unit never reads a sibling unit's own object (new status *Another unit's object*, refused unless you choose it); a copy never points a new object at another equipment's points and copies between equipment are no longer suggested; objects are found inside their own unit first when folders were renamed; alarms read the property your existing alarms of that type read.
+- New workflows **Program task** (each program's `Task`) and **Graphic links** (`X.Link` slots to graphics, trend logs, schedules).
+- Trend logs named with a suffix (`_TL`, `-TL`, `_Trend`, `_Log`), graphic `X.OutOfService` / `X.Reliability` slots, "Sensor Fault" alarms and analog IO outputs read back by variables are matched.
+- Workflow guide section A: binding a new system like a bound one.
+
+### Changed
+
+- Binding Studio engine 4.5 (manifest `tool_version`).
+
+## [2.4.0] - 2026-12-09
+
+### Added
+
+- **Server backups in Binding Studio**: a `.xbk` (or the `.zip` holding it) is read as the whole server, read-only: every object, binding and graphic/program slot. It validates the whole server alone and supplies the context for the exports you bind; an export always owns its own objects and receives the written references. Proposals whose object is only in the backup show **Export needed** with the folder to export.
+- **Replicate a unit's bindings**: another unit (FCU, fan, lighting zone) takes every binding of a template unit with the equipment tag swapped (`A-1` → `A-2`, `Zone 1` / `zone 1` / `Z1` → `Zone 2` …), in destinations and sources. Field points wired to another IO module or folder are found by name (marked for review); shared objects (tasks) are kept; links to other units' graphics are kept or turned into the link back to the template. Suggested for every unit that misses bindings its siblings have.
+- **Generate units from a template**: from a Special export of one bound unit, new units are written as new XML files with the tag swapped in names, descriptions, values and references; references whose target does not exist are left out and listed. Candidate units are offered from the field-device folders (with how many of their references were found).
+- **Modbus analog commands**: internal AV → Modbus AnalogOutput.
+- **Validation**: 4 new rules (29): bindings to deleted objects, bindings the server marks invalid, units that differ from most of their siblings, units that read another unit's object.
+- Modbus gateways with one folder per unit and names that differ only by separators (`FCU 1-A-02_Sts` / `FCU-1-A-02_Sts`) are suggested.
+- Step-by-step binding workflow guide: `context/tools/binding-studio-workflow.md`.
+
+### Changed
+
+- Binding Studio engine 4.4 (manifest `tool_version`).
+
 ## [2.3.0] - 2026-12-03
 
 ### Added

@@ -155,11 +155,20 @@ test("SITE_B: the package adds exactly the two missing bindings; audit finds the
   assert.equal(after.bindings.length, ws.documents[0].bindings.length + 2);
   const report = audit(ws.project);
   assert.deepEqual(report.byCode, {
+    // Unit 12: the same two unbound PQM-4-1B variables, now also seen as differing from the 3 sibling meters.
+    differs_from_siblings: 2,
     external_not_supplied: 57,
     unused_field_point: 2,
     duplicate_register: 1,
     register_differs_from_siblings: 1,
   });
+  assert.deepEqual(
+    report.findings
+      .filter((f) => f.code === "differs_from_siblings")
+      .map((f) => f.path.slice(-2).join("/"))
+      .sort(),
+    ["PQM-4-1B/Relay output status", "PQM-4-1B/Switch input state"],
+  );
   const wrong = report.findings.find((f) => f.code === "register_differs_from_siblings");
   assert.deepEqual(wrong.path.slice(-3), ["PQM-4-4B", "Modbus Register Group", "Total active power"]);
   assert.equal(wrong.expected, "register 37 (used by 3 of 4 identical devices)");
@@ -324,3 +333,167 @@ test(
     );
   },
 );
+
+// ------------------------------------------------------------------ SITE_E (unit 12)
+// A server backup (.xbk inside the downloaded .zip) of an equipment-first application: fans and
+// lighting zones built from one template unit each, and a Modbus gateway with one folder per FCU.
+// The real area code and level of SITE_E stay out of the public repo: .local-test/site-codes.json
+// ({ "SITE_E": { "area": "..", "level": ".." } }, see context/local.md); the tests skip without it.
+const SITE_E_CODES = (() => {
+  try {
+    return JSON.parse(readFileSync(new URL("../.local-test/site-codes.json", import.meta.url), "utf8")).SITE_E;
+  } catch {
+    return null;
+  }
+})();
+const A = SITE_E_CODES?.area;
+const L = SITE_E_CODES?.level;
+const SITE_E = "backups (31).zip";
+const siteE = { skip: (!present([SITE_E]) && "site backup not present") || (!SITE_E_CODES && "site codes not present") };
+let siteEProject = null;
+async function loadSiteE() {
+  if (siteEProject) return siteEProject;
+  const { nodeEnv } = await import("../scripts/node-env.mjs");
+  // The download as it arrived: a .zip holding the .xbk (the reader opens the backup inside).
+  const ws = await createWorkspace([{ name: SITE_E, bytes: readFileSync(join(FIXTURES, SITE_E)) }], { backupEnv: await nodeEnv() });
+  siteEProject = ws;
+  return ws;
+}
+const unitPath = (ws, ...t) => [...ws.documents[0].server, "Application", ...t];
+
+test("SITE_E: backup reads whole; validation finds the units that differ and cross-unit bindings", siteE, async () => {
+  const ws = await loadSiteE();
+  const doc = ws.documents[0];
+  assert.equal(doc.readOnly, true);
+  assert.deepEqual([doc.objects.length, doc.bindings.length, doc.deleted.length, doc.invalid.length], [1521, 1080, 24, 0]);
+  const report = audit(ws.project);
+  assert.equal(report.publishBlocked, false);
+  for (const [code, n] of Object.entries({
+    binding_to_deleted_object: 24,
+    bound_to_other_unit: 13,
+    differs_from_siblings: 9,
+    duplicate_register: 13,
+    unbound_command_point: 51,
+    unused_field_point: 68,
+  }))
+    assert.equal(report.byCode[code], n, code);
+  const differs = tally(
+    report.findings.filter((f) => f.code === "differs_from_siblings"),
+    (f) => f.path.slice(2, 4).join("/"),
+  );
+  assert.deepEqual(differs, { "Lighting/L3_Zone 6": 4, [`MV Fans/MV ${A}-2`]: 5 }); // zone 6 graphic reads zone 5; unit 2 trends unbound
+  const cross = tally(
+    report.findings.filter((f) => f.code === "bound_to_other_unit"),
+    (f) => f.expected,
+  );
+  assert.deepEqual(cross, { "L3_Zone 1": 7, "L3_Zone 5": 5, [`MV ${A}-1`]: 1 });
+});
+
+test("SITE_E: replicating a fan unit rebuilds the engineer's bindings exactly", siteE, async () => {
+  const ws = await loadSiteE();
+  const doc = ws.documents[0];
+  const isIn = (b, u) => b.destination.path.length > u.length && u.every((t, i) => b.destination.path[i] === t);
+  for (const [n, expected] of [
+    [`MV ${A}-3`, 64],
+    [`MV ${A}-6`, 64],
+  ]) {
+    const unit = unitPath(ws, "MV Fans", n);
+    const removed = doc.bindings.filter((b) => isIn(b, unit));
+    const project = new Project([{ ...doc, bindings: doc.bindings.filter((b) => !isIn(b, unit)) }]);
+    const decisions = project.plan([makeScope(unitPath(ws, "MV Fans", `MV ${A}-1`), unit, "replicate_equipment")]);
+    const made = new Set(
+      decisions
+        .filter((d) => d.binding && d.status === "export_needed")
+        .map((d) => endpointKey(d.binding.source) + endpointKey(d.binding.destination)),
+    );
+    assert.equal(removed.length, expected);
+    assert.ok(
+      removed.every((b) => made.has(endpointKey(b.source) + endpointKey(b.destination))),
+      n,
+    );
+    assert.equal(made.size, expected);
+  }
+  // Fan unit 2 as it is: the five trend logs its siblings have.
+  const decisions = ws.project.plan([
+    makeScope(unitPath(ws, "MV Fans", `MV ${A}-1`), unitPath(ws, "MV Fans", `MV ${A}-2`), "replicate_equipment"),
+  ]);
+  const added = decisions.filter((d) => d.status === "export_needed");
+  assert.deepEqual(
+    added.map((d) => d.destination.path.at(-2) + "#" + d.destination.property),
+    Array(5).fill("Trend Logs#LogPoint"),
+  );
+  assert.equal(decisions.filter((d) => d.status === "already_bound").length, 59);
+});
+
+test("SITE_E: suggestions cover the gateway FCUs and the incomplete fan", siteE, async () => {
+  const ws = await loadSiteE();
+  const suggestions = rankSuggestions(ws.project);
+  const reads = suggestions.filter((s) => s.scope.scenario === "tcp_to_iv");
+  assert.equal(reads.length, 14); // 13 FCUs in Interface/Modbus-ComA + the first FCU in its equipment folder
+  assert.ok(reads.every((s) => s.scope.source.at(-2) === "Modbus Device"));
+  assert.ok(reads.some((s) => s.scope.matching === "normalized")); // "FCU <l>-<area>-2_Sts" ↔ "FCU-<l>-<area>-2_Sts"
+  const rep = suggestions.filter((s) => s.scope.scenario === "replicate_equipment");
+  assert.deepEqual(
+    rep.map((s) => [s.scope.source.at(-1), s.scope.destination.at(-1), s.counts.export_needed]),
+    [[`MV ${A}-1`, `MV ${A}-2`, 5]],
+  );
+  // First FCU commands: Cmd (BinaryOutput), SpdCntrl and VlvCntrl (AnalogOutput).
+  const iv = unitPath(ws, "FCU", `FCU ${L}-${A}-1`, "Internal Variables", "Interface");
+  const device = [...ws.documents[0].server, "Modbus Serial Client", "Modbus Device", `FCU-${L}-${A}-1`];
+  const commands = ws.project.plan([makeScope(iv, device, "iv_to_output")]);
+  assert.deepEqual(
+    commands.map((d) => [d.destination.path.at(-1), d.status]),
+    [
+      [`FCU-${L}-${A}-1_Cmd`, "export_needed"],
+      [`FCU-${L}-${A}-1_SpdCntrl`, "export_needed"],
+      [`FCU-${L}-${A}-1_VlvCntrl`, "export_needed"],
+    ],
+  );
+});
+
+// ------------------------------------------------------------------ SITE_E as a reference (unit 13)
+
+test("SITE_E: a similar system (other server, renamed units, nothing bound) is bound like the reference", siteE, async () => {
+  const orig = (await loadSiteE()).documents[0];
+  const S = orig.server.length;
+  const NEW = ["SITE_E_COPY"];
+  // Simulated twin: application bindings removed, the server renamed and fans "<area>-n" renamed "BB-n".
+  const mp = (path) =>
+    path[0] === orig.server[0] ? [...NEW, ...path.slice(S).map((t) => t.replace(new RegExp(`${A}-`, "g"), "BB-"))] : path;
+  const mapB = (b) => ({
+    ...b,
+    source: { ...b.source, path: mp(b.source.path) },
+    destination: { ...b.destination, path: mp(b.destination.path) },
+  });
+  const inApp = (b) => b.destination.path[S] === "Application";
+  const target = {
+    ...orig,
+    id: "t",
+    digest: "t",
+    readOnly: false,
+    server: NEW,
+    location: NEW,
+    roots: [NEW],
+    objects: orig.objects.map((o) => ({ ...o, path: mp(o.path), document: "t" })),
+    bindings: orig.bindings.filter((b) => !inApp(b)).map(mapB),
+  };
+  const truth = orig.bindings.filter(inApp).map(mapB);
+  const project = new Project([target], { reference: new Project([orig]) });
+  const scopes = rankSuggestions(project).map((s) => s.scope);
+  const got = new Map(
+    project
+      .plan(scopes)
+      .filter((d) => d.status === "proposed")
+      .map((d) => [endpointKey(d.destination), d]),
+  );
+  const ok = truth.filter((b) => {
+    const d = got.get(endpointKey(b.destination));
+    return d && endpointKey(d.binding.source) === endpointKey(b.source);
+  }).length;
+  const missed = truth.filter((b) => !got.has(endpointKey(b.destination))).length;
+  // 2026-12-10: 1059 of 1071 (98.9%), 1 left open; the 11 that differ are the site's own defects (zones
+  // reading zone 1's program output, zone 6's graphic reading zone 5): never copied, each unit reads
+  // its own objects; the slot whose only evidence was such a defect is left to the engineer.
+  assert.ok(ok / truth.length >= 0.98, `${ok} of ${truth.length} reproduced`);
+  assert.ok(missed <= 5, `${missed} missed`);
+});

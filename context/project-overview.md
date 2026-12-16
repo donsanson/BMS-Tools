@@ -38,10 +38,11 @@ BMS Tools is a web platform of engineering tools for EcoStruxure Building Operat
 
 ### Binding Studio (v4, in progress)
 
-- Read EBO XML exports (Application, Modbus TCP client, RTU master, local/slave).
+- Read EBO XML exports (Application, Modbus TCP client, RTU master, local/slave) and server backups (`.xbk`, read-only, whole server).
 - Bind Modbus points to internal variables in one reviewed step: evidence-ranked suggestions, rules (matching, prefix/suffix, name map, reference settings), decisions, selection.
 - Write only the selected `<Reference>` elements into a copy of the export, audited byte for byte; download a ZIP package.
-- Validate every binding in the exports (25 rules: graph, references, Modbus wiring and registers, programs, graphics, alarms, trends) with a CSV report.
+- Validate every binding in the exports or a whole server backup (29 rules: graph, references, Modbus wiring and registers, programs, graphics, alarms, trends, equipment units) with a CSV report.
+- Equipment units: replicate one bound unit's bindings to its siblings (tag swapped), generate missing units from a template export.
 
 ### Later (not started)
 

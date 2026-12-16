@@ -6,8 +6,9 @@ Browser-only engineering tools for EcoStruxure Building Operation projects. Stat
 
 | | |
 |---|---|
-| Tools | `upgrade-validator` (SBO→EBO backup comparison + 18-item check list) · `binding-studio` (Modbus ↔ internal-variable bindings from XML exports + validation of all bindings) |
-| Per-tool context | `context/tools/<id>.md` — read only the one you work on |
+| Tools | `upgrade-validator` (SBO→EBO backup comparison + 18-item check list) · `binding-studio` (every EBO binding from XML exports and backups — internal variables as the hub, alarms, trends, programs, graphics, copy/replicate/reference — reviewed, validated, exported as bound copies; plus validation of all bindings) |
+| Per-tool context | `context/tools/<id>.md` — read only the one you work on (Binding Studio also: `binding-studio-workflow.md`) |
+| New chat / skills / gotchas | `context/working-with-claude.md` — how to start, skills, easy-to-miss rules, which chat did what, what is waiting |
 | Run | `npm start` → http://localhost:8080 · CLI: `node scripts/cli.mjs before.xbk after.xbk out.xlsx` |
 | Check (= CI) | `npm run check` (ESLint, Prettier, `node --test test/*.test.mjs`) |
 | Test data | Real backups/exports are never committed; where they are is in `context/local.md` (git-ignored); browser copies go in `.local-test/` |
@@ -17,13 +18,14 @@ Browser-only engineering tools for EcoStruxure Building Operation projects. Stat
 ## Read in this order (only what the task needs)
 
 0. `context/local.md` if present — machine-specific paths and real site data (git-ignored)
-1. `context/progress-tracker.md` — current phase, completed work, open questions, next steps
-2. `context/tools/<id>.md` — the tool you are changing
-3. `context/architecture.md` — boundaries, storage, invariants, scaling plan
-4. `context/code-standards.md` and `context/ui-context.md` — conventions and design system
-5. `context/ai-workflow-rules.md` — workflow and context-efficiency rules
-6. `context/project-overview.md` — product scope and success criteria
-7. `context/specs/00-build-plan.md` and the unit spec you implement; `context/adding-a-tool.md` for a new tool
+1. `context/progress-tracker.md` — current phase, completed work, open questions, next steps; then `git status` (another chat may have left uncommitted work: build on it, never revert it)
+2. `context/working-with-claude.md` — skills, method, gotchas, chats so far, waiting requests
+3. `context/tools/<id>.md` — the tool you are changing
+4. `context/architecture.md` — boundaries, storage, invariants, scaling plan; `context/system-design.md` — the platform end to end, hosting, gaps
+5. `context/code-standards.md` and `context/ui-context.md` — conventions and design system
+6. `context/ai-workflow-rules.md` — workflow and context-efficiency rules
+7. `context/project-overview.md` — product scope and success criteria
+8. `context/specs/00-build-plan.md` and the unit spec you implement; `context/adding-a-tool.md` for a new tool
 
 ## Rules
 

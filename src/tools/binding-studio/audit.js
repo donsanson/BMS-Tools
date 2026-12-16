@@ -8,6 +8,9 @@
 import { endpointKey, pathKey, pathText, comparePaths, bindingKey, isUnder } from "./domain.js";
 import { containerKey, matchKey } from "./matching.js";
 import { PAIRS, WARNING_CODES } from "./planner.js";
+import { unitGroups, unitSwapper } from "./equipment.js";
+
+export { unitGroups };
 
 const PROGRAM_BASES = new Set(["menta.Program", "menta.Module", "script.Program"]);
 const FIELD_READ = new Set(["modbus.point.AnalogInput", "modbus.point.BinaryInput", "modbus.point.BinaryInputBitmask"]);
@@ -66,6 +69,11 @@ export const RULES = Object.freeze({
     "graphics",
     "Graphic reads the field point directly although an internal variable mirrors it",
   ],
+  // unit 12: server backups and equipment units
+  binding_to_deleted_object: ["error", "references", "Binding points at an object that no longer exists (deleted after binding)"],
+  binding_invalid: ["warning", "references", "The server marks this binding invalid"],
+  bound_to_other_unit: ["warning", "equipment", "Reads another unit's object (copied from that unit?); check it is intended"],
+  differs_from_siblings: ["warning", "equipment", "Differs from the same binding in most sibling units"],
 });
 export const CATEGORIES = Object.freeze(["modbus_read", "modbus_write", "graphics", "programs", "alarms", "trends", "internal", "other"]);
 
@@ -243,6 +251,7 @@ export function audit(project) {
   }
   const coverage = [];
   for (const obj of project.objects.values()) {
+    if (obj.system) continue; // a backup's /System folder (type libraries, workspaces) is not application
     const decl = project.types.get(obj.type);
     if (!decl) {
       if (obj.type.startsWith("udt.")) findings.push(finding("type_declaration_missing", obj.path));
@@ -392,7 +401,101 @@ export function audit(project) {
     }
   }
 
-  // 6. Summary: every reference counted once in its category.
+  // 6. Equipment units (unit 12): sibling folders whose names differ by one tag (Fan A-1 … A-6).
+  for (const doc of project.documents) {
+    for (const d of doc.deleted || []) findings.push(finding("binding_to_deleted_object", d.path, d.property, "", d.target || []));
+    for (const d of doc.invalid || []) findings.push(finding("binding_invalid", d.path, d.property, "", [], `code ${d.code}`));
+  }
+  for (const group of unitGroups(project)) {
+    const ref = group[0];
+    const masked = new Map(); // unit key -> Map(signature -> source value)
+    for (const u of group) {
+      const toRef = u === ref ? null : unitSwapper(last(u), last(ref));
+      const mask = (text) => (toRef ? toRef.swap(text) : text);
+      const sigs = new Map();
+      for (const edge of project.bindings) {
+        if (!isUnder(edge.destination.path, u)) continue;
+        const dst = O(edge.destination.path);
+        // Signature by object NAME and kind: units may lay out folders and IO modules differently, and
+        // each unit's graphic/program may have its own type name (compare the base, e.g. menta.Program).
+        const kind = dst ? project.types.get(dst.type)?.base || dst.type : "";
+        // A slot that names another unit ("Plan.Zone 3.Link") is navigation between units,
+        // different in every unit by design: not part of the siblings' common pattern.
+        const namesSibling = group.some((o) => o !== u && unitSwapper(last(o), last(u))?.has(edge.destination.property));
+        if (!namesSibling)
+          sigs.set(`${mask(last(edge.destination.path))}\n${kind}\n${mask(edge.destination.property)}`, [
+            `${mask(last(edge.source.path))}#${edge.source.property}`,
+            edge,
+          ]);
+        // A source that carries another unit's tag, while neither the slot nor the source names this unit.
+        const srcText = pathText(edge.source.path.slice(1));
+        for (const other of group) {
+          if (other === u) continue;
+          const theirs = unitSwapper(last(other), last(u));
+          const mine = unitSwapper(last(u), last(other));
+          if (!theirs || !mine) continue;
+          const namesOther = theirs.has(edge.destination.property) || theirs.has(pathText(edge.destination.path.slice(u.length)));
+          if (theirs.has(srcText) && !mine.has(last(edge.source.path)) && !namesOther) {
+            flag(
+              edge,
+              finding(
+                "bound_to_other_unit",
+                edge.destination.path,
+                edge.destination.property,
+                edge.reference,
+                edge.source.path,
+                last(other),
+              ),
+            );
+            break;
+          }
+        }
+      }
+      masked.set(pathKey(u), sigs);
+    }
+    if (group.length < 3) continue; // a majority needs at least three units
+    const all = new Set([...masked.values()].flatMap((m) => [...m.keys()]));
+    for (const sig of all) {
+      const values = new Map();
+      for (const m of masked.values()) if (m.has(sig)) values.set(m.get(sig)[0], (values.get(m.get(sig)[0]) || 0) + 1);
+      const present = [...values.values()].reduce((a, b) => a + b, 0);
+      if (present * 2 <= group.length) continue; // not the siblings' pattern
+      const [major, count] = [...values].reduce((best, e) => (e[1] > best[1] ? e : best));
+      for (const u of group) {
+        const fromRef = u === ref ? null : unitSwapper(last(ref), last(u));
+        const unmask = (text) => (fromRef ? fromRef.swap(text) : text);
+        const [name, , property] = sig.split("\n");
+        const mine = masked.get(pathKey(u)).get(sig);
+        if (!mine) {
+          const object = [...project.objects.values()].find((o) => isUnder(o.path, u) && last(o.path) === unmask(name));
+          findings.push(
+            finding(
+              "differs_from_siblings",
+              object ? object.path : u,
+              unmask(property),
+              "",
+              [],
+              `unbound; ${count} of ${group.length} units read ${unmask(major)}`,
+            ),
+          );
+        } else if (mine[0] !== major && count * 2 > group.length) {
+          flag(
+            mine[1],
+            finding(
+              "differs_from_siblings",
+              mine[1].destination.path,
+              mine[1].destination.property,
+              mine[1].reference,
+              mine[1].source.path,
+              `${count} of ${group.length} units read ${unmask(major)}`,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  // 7. Summary: every reference counted once in its category.
   const totals = new Map();
   const withFindings = new Map();
   for (const edge of project.bindings) {

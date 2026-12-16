@@ -1,5 +1,7 @@
 # Architecture Context
 
+End-to-end explanation, hosting options for an organisation and current gaps: `system-design.md`.
+
 ## Stack
 
 | Layer | Technology | Role |
@@ -36,13 +38,15 @@ result ─► checklist.js (18 items) / points.js (per point) / report.js (Excel
 ### Binding Studio data flow
 
 ```
-XML exports ─readExport()─► Document ×n ─new Project()─► graph (objects, references, types)
+XML exports ─readExport()─► Document ×n ┐
+.xbk backup ─readBackup()─► Document (read-only, whole server) ┴─new Project()─► graph (objects, references, types)
 Project ─rankSuggestions()─► suggested rules ─plan(rules)─► decisions ─renderSelection()─► bound XML (patched copies)
 Project ─audit()─► findings + coverage + per-category counts ─► report / CSV
 bound XML + manifest + diff + notes ─buildPackage()─► ZIP download
+template unit export ─generateUnits()─► new unit exports (tag swapped, audited) ─generatePackage()─► ZIP download
 ```
 
-Engine modules (`domain`, `reader`, `matching`, `planner`, `suggest`, `audit`, `patcher`, `service`) are pure functions over bytes and objects, so they run unchanged in the browser and in Node tests.
+Engine modules (`domain`, `reader`, `backup`, `matching`, `equipment`, `planner`, `suggest`, `audit`, `patcher`, `generate`, `service`) are pure functions over bytes and objects, so they run unchanged in the browser and in Node tests.
 
 ## Storage Model
 
@@ -75,7 +79,7 @@ Requirements from the product owner for when the platform scales to many users. 
 2. A tool imports from `src/core/` and its own folder only; the shell knows tools only through `registry.js`.
 3. Engine modules have no DOM or network access and are covered by Node tests.
 4. All dynamic markup goes through `html``…`` from `src/core/dom.js` (escaped by default); no inline scripts or styles.
-5. Inputs are never modified. Binding Studio writes only into copies, adds only selected references, never overwrites or removes an existing reference, and refuses output whose audit (remove added references → original document) fails.
+5. Inputs are never modified. Binding Studio writes only into copies, adds only selected references, never overwrites or removes an existing reference, and refuses output whose audit (remove added references → original document) fails. A server backup is read-only. Generated units are new files (a template export with the equipment tag swapped), audited against the template; no existing object is changed.
 6. Unknown semantics are never permission to write: anything outside the capability table is reported, not proposed.
 7. Export requires a validation of exactly the current files, rules and selection; any change invalidates it.
 8. Every colour, size and duration comes from `assets/css/tokens.css`.

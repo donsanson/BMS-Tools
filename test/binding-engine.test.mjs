@@ -219,7 +219,8 @@ test("audit detects every rule once", () => {
     report.checked.reduce((n, [, c]) => n + c, 0),
     report.referencesChecked,
   );
-  assert.equal(Object.keys(RULES).length, 25);
+  // 25 rules of 4.0 (all above) + 4 of unit 12, which test/binding-equipment.test.mjs covers.
+  assert.equal(Object.keys(RULES).length, 29);
 });
 
 // ------------------------------------------------------------------ package

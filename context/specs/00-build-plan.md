@@ -15,6 +15,8 @@ Units in build order. Each has a spec in this folder; implement only against its
 | 09 | Backend foundation | API service, database, migrations, secrets management, audit log; static tools keep working without it | needs hosting decision | Later (not started) |
 | 10 | Authentication and roles | Sign-in (enterprise SSO), `admin` / `engineer` roles, role-gated registry, sessions | 09 | Later (not started) |
 | 11 | AI integration layer | Provider-agnostic model gateway (cloud APIs + local models), tool calling against tool engines, guardrails, agent harness, evals, key management server-side | 09, 10 | Later (not started) |
+| 12 | Binding Studio: backups and equipment | Server backup (`.xbk`) as read-only project, Modbus analog command, equipment tag, replicate a unit's bindings to its siblings, generate units from a template export, sibling/deleted-object validation | 08 (not 09–11) | Done |
+| 13 | Binding Studio: reference system and full coverage | Bind a new system like a bound reference system (other server, renamed units), Bind automatically, program task, graphic links, trend suffixes, Reliability slots, IO outputs read back | 12 | Done |
 
 Scaling requirements for units 09–11 are recorded in `../architecture.md` ("Scaling plan") and must be designed in before those units start.
 
