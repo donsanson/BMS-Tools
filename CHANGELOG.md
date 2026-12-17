@@ -2,6 +2,12 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Program Tester**, a new tool: opens a server backup and runs its Function Block and Script programs without a server. Force inputs, let time pass, watch the outputs, and follow in the diagram or the code why an output has its value. Function Block timers, memories and PID controllers give the same values as the simulation of the Menta editor; outputs of scripts that depend on timing say that they are not yet compared with a live server.
+
 ## [2.8.1] - 2026-12-17
 
 ### Changed

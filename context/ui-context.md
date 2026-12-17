@@ -61,7 +61,7 @@ Own components in `assets/css/components.css` (no third-party UI kit). Reuse bef
 - `.alert` / `.alert.error`, `.empty`, `.progress`, `.skeleton`.
 - `dialog.drawer` — right-side detail panel; `.kv` before/after grid; `.code-diff`.
 
-Tool-specific classes use a short prefix: Upgrade Validator `uv-`, Binding Studio `bs-`.
+Tool-specific classes use a short prefix: Upgrade Validator `uv-`, Binding Studio `bs-`, Program Tester `pt-`.
 
 ## Layout Patterns
 
@@ -75,6 +75,7 @@ Tool-specific classes use a short prefix: Upgrade Validator `uv-`, Binding Studi
 
 - Upgrade Validator — the sign-off sheet: the check list rendered as the form itself, each row stamped OK / NOK / Site test / N/A, evidence one click away.
 - Binding Studio — the binding ledger: each proposed reference shown as `source → destination` with the exact `<Reference>` it will write, status counters as filters.
+- Program Tester — the living diagram: the program as its programmer drew it, On in green, forced values in amber, every value one click from its reason.
 
 ## Icons
 

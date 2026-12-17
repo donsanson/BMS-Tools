@@ -19,6 +19,14 @@ export const TOOLS = [
     icon: "link",
     load: () => import("../tools/binding-studio/index.js"),
   },
+  {
+    id: "program-tester",
+    name: "Program Tester",
+    summary:
+      "Test the Function Block and Script programs of a server backup at your desk: force inputs, let time pass, watch the outputs and follow the logic. No server or controller needed.",
+    icon: "flow",
+    load: () => import("../tools/program-tester/index.js"),
+  },
 ];
 
 /**

@@ -1,0 +1,626 @@
+/* Program Tester screen. Signature: the program as its programmer drew it,
+   alive: forced values in amber, On in green, every value one click from its reason. */
+
+.pt-quiet,
+.pt-path,
+.pt-note-text,
+.pt-kind,
+.pt-about-item {
+  color: var(--ink-500);
+  font-size: var(--text-sm);
+}
+.pt-path {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: var(--text-xs);
+}
+.pt-reason {
+  color: var(--nok-fg);
+  font-size: var(--text-sm);
+}
+.pt-none {
+  padding: var(--s-4) var(--s-5);
+  color: var(--ink-500);
+}
+
+/* ---------- backup ---------- */
+.pt-drop {
+  display: block;
+  padding: var(--s-4) var(--s-5);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+}
+.pt-drop:hover,
+.pt-drop.is-over {
+  border-color: var(--brand-500);
+  background: var(--brand-50);
+}
+.pt-drop:focus-within {
+  border-color: var(--brand-500);
+  box-shadow: var(--focus);
+}
+.pt-drop.is-loaded {
+  border-style: solid;
+  border-color: var(--ok-line);
+  background: var(--surface);
+}
+.pt-drop.is-error {
+  border-style: solid;
+  border-color: var(--nok-line);
+  background: var(--nok-bg);
+}
+.pt-drop-text {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--s-4);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.pt-drop-text .icon {
+  grid-row: span 2;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--brand-500);
+}
+.pt-drop.is-error .icon,
+.pt-drop.is-error small {
+  color: var(--nok-fg);
+}
+.pt-drop-text small {
+  color: var(--ink-500);
+  font-size: var(--text-sm);
+}
+
+/* ---------- layout ---------- */
+.pt-work {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+.pt-work[hidden] {
+  display: none;
+}
+.pt-bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+}
+.pt-programs {
+  position: sticky;
+  top: 5rem;
+}
+.pt-find {
+  padding: var(--s-3);
+}
+.pt-list {
+  max-height: calc(100vh - 14rem);
+  margin: 0;
+  padding: 0 var(--s-2) var(--s-2);
+  overflow-y: auto;
+  list-style: none;
+}
+.pt-item {
+  display: grid;
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pt-item:hover {
+  background: var(--brand-50);
+}
+.pt-item[aria-current="true"] {
+  background: var(--brand-100);
+}
+.pt-item[aria-current="true"] :is(.pt-path, .pt-about-item) {
+  color: var(--ink-700);
+}
+.pt-item:focus-visible,
+.pt-link:focus-visible,
+.pt-canvas:focus-visible,
+.pt-bench summary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.pt-about-item {
+  font-size: var(--text-xs);
+}
+.pt-title {
+  min-width: 0;
+}
+.pt-title h2 {
+  overflow-wrap: anywhere;
+}
+.pt-title h2:focus {
+  outline: none;
+}
+
+/* ---------- controls ---------- */
+.pt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
+}
+#pt-live {
+  min-width: 7.25rem;
+}
+.pt-jump {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--text-sm);
+}
+.pt-jump .input {
+  width: 4.5rem;
+}
+.pt-clock {
+  margin: 0 0 0 auto;
+}
+.pt-clock strong {
+  margin: 0 var(--s-2);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+.pt-message {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--nok-fg);
+  font-size: var(--text-sm);
+}
+.pt-message:empty {
+  display: none;
+}
+.pt-alert {
+  margin: var(--s-5);
+}
+
+/* ---------- inputs and outputs ---------- */
+.pt-io {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+}
+.pt-io > :last-child {
+  position: sticky;
+  top: 5rem;
+  align-self: start;
+}
+.pt-io-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 2.25rem;
+}
+.pt-io-head h3 {
+  margin-right: auto;
+}
+.pt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.pt-table :is(th, td) {
+  padding: var(--s-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.pt-table thead th {
+  border-bottom-color: var(--line-strong);
+  color: var(--ink-700);
+  white-space: nowrap;
+}
+.pt-table td:first-child {
+  overflow-wrap: anywhere;
+}
+.pt-table .pt-group {
+  padding-top: var(--s-4);
+  color: var(--ink-700);
+}
+.pt-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pt-value.is-on {
+  color: var(--ok-fg);
+}
+.pt-note-text {
+  display: block;
+  font-size: var(--text-xs);
+}
+.pt-table .is-forced td {
+  background: var(--site-bg);
+}
+.pt-table .is-forced .pt-note-text {
+  color: var(--site-fg);
+}
+.pt-table .is-forced .pt-path {
+  color: var(--ink-700);
+}
+.pt-table .is-missing :is(.pt-value, .pt-note-text) {
+  color: var(--nok-fg);
+}
+.pt-force {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.pt-force .input {
+  width: 6.25rem;
+}
+.pt-switch {
+  display: inline-flex;
+}
+.pt-switch .btn {
+  padding: 0 var(--s-3);
+}
+.pt-switch .btn:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.pt-switch .btn:last-child {
+  margin-left: -1px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.pt-switch .btn[aria-pressed="true"] {
+  position: relative;
+  border-color: var(--site-fg);
+  background: var(--site-fg);
+  color: var(--surface);
+}
+.pt-link {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--brand-700);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pt-link:hover {
+  color: var(--brand-800);
+}
+
+.pt-bench summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  border-radius: var(--radius-sm);
+  list-style: none;
+  cursor: pointer;
+}
+.pt-bench summary::-webkit-details-marker {
+  display: none;
+}
+.pt-bench summary .icon-chevron {
+  flex: none;
+  color: var(--ink-500);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.pt-bench details[open] > summary .icon-chevron {
+  transform: rotate(90deg);
+}
+.pt-changes {
+  margin-top: var(--s-4);
+  font-size: var(--text-sm);
+}
+.pt-changes ol {
+  max-height: 14rem;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pt-changes li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: var(--s-3);
+  padding: var(--s-1) var(--s-2);
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.pt-what {
+  overflow-wrap: anywhere;
+}
+.pt-when {
+  color: var(--ink-500);
+}
+.pt-limits {
+  padding: var(--s-3) var(--s-5);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+.pt-limits ul {
+  max-width: 72ch;
+  margin: var(--s-2) 0 0;
+  padding-left: var(--s-6);
+  color: var(--ink-700);
+}
+
+/* ---------- logic ---------- */
+.pt-zoom {
+  display: flex;
+  gap: var(--s-1);
+}
+.pt-logic {
+  display: flex;
+  align-items: stretch;
+}
+.pt-canvas {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 75vh;
+  overflow: auto;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.pt-diagram {
+  display: block;
+  margin: var(--s-3);
+  font-family: var(--font-sans);
+  font-size: 11px;
+}
+.pt-diagram text {
+  fill: var(--ink-900);
+}
+.pt-diagram .pt-note {
+  fill: var(--ink-500);
+  font-size: 12px;
+}
+.pt-diagram .pt-type {
+  fill: var(--ink-500);
+  font-size: 10px;
+}
+.pt-diagram .pt-now {
+  font-weight: 700;
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+}
+.pt-wire {
+  fill: none;
+  stroke: var(--ink-400);
+  stroke-width: 1.25;
+}
+.pt-block {
+  cursor: pointer;
+}
+.pt-block rect {
+  fill: var(--surface);
+  stroke: var(--ink-400);
+}
+.pt-block:hover rect {
+  fill: var(--brand-50);
+  stroke: var(--brand-700);
+}
+.pt-wire.is-on {
+  stroke: var(--brand-500);
+  stroke-width: 2.25;
+}
+.pt-block.is-on rect {
+  fill: var(--ok-bg);
+  stroke: var(--brand-500);
+}
+.pt-diagram .pt-block.is-on .pt-now {
+  fill: var(--ok-fg);
+}
+.pt-wire.is-unknown {
+  stroke: var(--nok-fg);
+  stroke-dasharray: 4 3;
+}
+.pt-block.is-unknown rect {
+  fill: var(--nok-bg);
+  stroke: var(--nok-fg);
+}
+.pt-diagram .pt-block.is-unknown .pt-now {
+  fill: var(--nok-fg);
+}
+.pt-block.is-selected rect {
+  stroke: var(--ink-900);
+  stroke-width: 2.5;
+}
+.pt-diagram .is-dim {
+  opacity: 0.25;
+}
+
+.pt-code {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--s-3) 0;
+  list-style: none;
+  counter-reset: line;
+  font-size: var(--text-sm);
+}
+.pt-code li {
+  display: flex;
+  gap: var(--s-5);
+  padding: 0 var(--s-5) 0 0;
+  counter-increment: line;
+}
+.pt-code li::before {
+  content: counter(line);
+  flex: none;
+  width: 3rem;
+  color: var(--ink-500);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: inherit;
+  text-align: right;
+}
+.pt-code code {
+  min-height: 1.5em;
+  font-family: var(--font-mono);
+  white-space: pre;
+  tab-size: 2;
+}
+.pt-code i {
+  color: var(--ink-500);
+}
+.pt-code .is-run {
+  background: var(--ok-bg);
+}
+.pt-code .is-run.is-false {
+  background: var(--na-bg);
+}
+.pt-code span {
+  margin-left: auto;
+  color: var(--ok-fg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pt-code .is-false span {
+  color: var(--na-fg);
+}
+
+/* ---------- why ---------- */
+.pt-why {
+  flex: 0 0 22rem;
+  max-height: 75vh;
+  padding: var(--s-3) var(--s-4) var(--s-4);
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  background: var(--surface-sunken);
+  border-radius: 0 0 var(--radius-lg) 0;
+  font-size: var(--text-sm);
+}
+.pt-why-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pt-tree,
+.pt-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pt-tree ul {
+  padding-left: var(--s-4);
+}
+.pt-tree li {
+  padding: var(--s-2) 0;
+}
+.pt-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-2);
+}
+.pt-node strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pt-node .icon {
+  align-self: center;
+}
+.pt-kind {
+  margin-left: auto;
+  font-size: var(--text-xs);
+}
+.pt-pin {
+  padding: 0 0.4em;
+  border-radius: var(--radius-sm);
+  background: var(--na-bg);
+  color: var(--ink-700);
+  font-weight: 600;
+  font-size: var(--text-xs);
+}
+.pt-text,
+.pt-tree .pt-reason {
+  margin: var(--s-1) 0 0;
+  color: var(--ink-700);
+  overflow-wrap: anywhere;
+}
+.pt-tree .pt-reason {
+  color: var(--nok-fg);
+}
+.pt-tree .pt-force {
+  margin-top: var(--s-2);
+}
+.pt-text code {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+}
+.pt-hint {
+  display: flex;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--site-line);
+  border-radius: var(--radius);
+  background: var(--site-bg);
+  color: var(--site-fg);
+}
+.pt-hint .icon {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 1180px) {
+  .pt-io {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pt-io > :last-child {
+    position: static;
+  }
+}
+@media (max-width: 900px) {
+  .pt-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pt-programs {
+    position: static;
+  }
+  .pt-list {
+    max-height: 16rem;
+  }
+  .pt-logic {
+    flex-direction: column;
+  }
+  .pt-canvas {
+    flex: none;
+  }
+  .pt-why {
+    flex: none;
+    max-height: none;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+}
+@media (max-width: 560px) {
+  .pt-controls,
+  .pt-io,
+  .pt-limits {
+    padding-inline: var(--s-4);
+  }
+  .pt-clock {
+    margin-left: 0;
+  }
+  .pt-jump {
+    flex-wrap: wrap;
+  }
+}

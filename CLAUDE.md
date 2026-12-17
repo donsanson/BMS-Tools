@@ -6,7 +6,7 @@ Browser-only engineering tools for EcoStruxure Building Operation projects. Stat
 
 | | |
 |---|---|
-| Tools | `upgrade-validator` (SBO→EBO backup comparison + 18-item check list) · `binding-studio` (every EBO binding from XML exports and backups — internal variables as the hub, alarms, trends, programs, graphics, copy/replicate/reference — reviewed, validated, exported as bound copies; plus validation of all bindings) |
+| Tools | `upgrade-validator` (SBO→EBO backup comparison + 18-item check list) · `binding-studio` (every EBO binding from XML exports and backups — internal variables as the hub, alarms, trends, programs, graphics, copy/replicate/reference — reviewed, validated, exported as bound copies; plus validation of all bindings) · `program-tester` (runs the Function Block and Script programs of a backup offline: force inputs, watch outputs, follow the logic) |
 | Per-tool context | `context/tools/<id>.md` — read only the one you work on (Binding Studio also: `binding-studio-workflow.md`) |
 | New chat / skills / gotchas | `context/working-with-claude.md` — how to start, skills, easy-to-miss rules, which chat did what, what is waiting |
 | Run | `npm start` → http://localhost:8080 · CLI: `node scripts/cli.mjs before.xbk after.xbk out.xlsx` |

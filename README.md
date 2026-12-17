@@ -4,6 +4,7 @@ Browser-based engineering tools for Building Operation (EcoStruxure / SmartStrux
 
 - **Upgrade Validator**: prove an SBO → EBO upgrade lost nothing and fill in the Database Validation Check List.
 - **Binding Studio**: propose the bindings an application needs from WorkStation XML exports in one reviewed step — internal variables as the hub (fed by Modbus, IO, program outputs or any point; feeding field outputs), alarms, trend logs, program inputs, graphics, copying an old graphic's or program's bindings onto its replacement, replicating one bound unit (FCU, fan, zone) to its siblings or generating new units from it, and binding a whole new system like an already bound one in one click (**Bind automatically** with a reference system) — including names that are similar but not equal, and validate every binding in the project or in a whole server backup.
+- **Program Tester**: run the Function Block and Script programs of a server backup at your desk: force inputs, let time pass, watch the outputs and see why they have their value.
 
 > **Your backups never leave your computer.** Files are opened with JavaScript inside the browser tab. There is no upload, no server-side processing, no analytics and no third-party script (libraries are bundled in `vendor/`). The page's Content-Security-Policy blocks outgoing connections.
 
@@ -110,6 +111,7 @@ npm run vendor     # refresh vendor/ after upgrading sql.js, JSZip or ExcelJS
 | `src/core/` | Shared by every tool: `.xbk` reading, the object model, Excel styling, DOM helpers, icons |
 | `src/tools/upgrade-validator/` | Upgrade Validator: comparison, check list, points roll-up, report, screen |
 | `src/tools/binding-studio/` | Binding Studio: export reader, planner, suggestions, audit, patcher, package, screen |
+| `src/tools/program-tester/` | Program Tester: program reader, block and script simulators, drawing, explanation, screen |
 | `assets/css/` | Design tokens, base styles, shared components, shell, one stylesheet per tool |
 | `assets/brand/` | Logo and icons |
 | `scripts/` | CLI, local server, Node wiring, vendoring |
@@ -132,6 +134,7 @@ The site is static files: `index.html`, `assets/`, `src/`, `vendor/`. There is n
 - Objects on other servers cannot be checked from a single-server backup; they are listed as external references.
 - Checked against SmartStruxure 1.9 and EBO 7.1 backups of AS-P / AS-P-3 servers.
 - Trend and event history databases are not compared.
+- Program Tester: plain logic gives the same values as eight real servers had saved. Function Block timers, memories and PID controllers give the same values as the simulation of the Menta editor. Script timing follows the manual and is not yet compared with a live server; such outputs say so. It tests one program at a time, starting as after a restart
 - Binding Studio is verified offline on 7.1.1.132 and 7.1.2.171 exports and backups; a package, and a generated unit, must still be imported into a test WorkStation/PCT before deployment.
 
 ## Disclaimer

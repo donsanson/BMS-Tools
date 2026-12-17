@@ -1,0 +1,169 @@
+// Script program text → statements. Grammar taken over from the S2FB converter
+// (script2fbd), extended with what real programs use: `&`, the continuation
+// sign `~`, TS, passed(). A statement that is not known is an error, with its
+// line number; it is never skipped.
+
+const DECLARATION =
+  /^(numeric|integer|real|boolean|datetime|string)\b\s*(?:(?:buffered|triggered|webbed)\s+)*(?:(input|output|public)\b)?\s*(.*)$/i;
+const ROLE = { input: "inputs", output: "outputs", public: "settings" };
+const TOKENS = /\s*(\d+\.?\d*|\.\d+|[A-Za-z_][\w.]*|<=|>=|<>|!=|\*\*|[-+*/^(),<>=&])/y;
+const WORDS = new Set(["and", "or", "not", "is", "mod", "then", "else", "if", "goto"]);
+
+const names = (text) =>
+  text
+    .split(/,|\band\b/i)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/**
+ * @param {string} code
+ * @returns {{declared: {name: string, role: string}[], functions: string[], args: string[],
+ *   lines: {label: string, body: object[]}[]}}
+ *   role = inputs, outputs, settings or local; statements carry `line`, their line number in `code`
+ */
+export function parseScript(code) {
+  const declared = [];
+  const functions = [];
+  const args = [];
+  const lines = [{ label: "", body: [] }];
+  let target = lines[0].body;
+  const open = []; // If blocks that are not closed yet: {statement, outer}
+
+  for (const { line, text } of statements(code)) {
+    const fail = (why) => {
+      throw new Error(`Line ${line}: ${why}`);
+    };
+    let m;
+    if ((m = /^arg\s+(\d+)\s+([A-Za-z_]\w*)$/i.exec(text))) args[Number(m[1]) - 1] = m[2];
+    else if ((m = /^function\s+(.+)$/i.exec(text))) functions.push(...names(m[1]));
+    else if ((m = DECLARATION.exec(text))) {
+      if (/[=[(]/.test(m[3])) fail(`this declaration is not supported yet: ${text}`);
+      for (const name of names(m[3])) declared.push({ name, role: ROLE[m[2]?.toLowerCase()] || "local" });
+    } else if ((m = /^([A-Za-z_]\w*)\s*:$/.exec(text) || /^line\s+([A-Za-z_]\w*)$/i.exec(text))) {
+      if (open.length) fail("a new line starts inside an If block");
+      lines.push({ label: m[1], body: [] });
+      target = lines.at(-1).body;
+    } else if ((m = /^if\b(.+?)\bthen\b(.*)$/i.exec(text))) {
+      const statement = { kind: "if", line, branches: [{ line, when: expression(m[1], line), body: [] }], otherwise: [] };
+      target.push(statement);
+      const rest = m[2].trim();
+      if (rest) {
+        const [yes, no, ...more] = rest.split(/\belse\b/i);
+        if (more.length) fail("more than one Else");
+        statement.branches[0].body.push(simple(yes.trim(), line));
+        if (no !== undefined) statement.otherwise.push(simple(no.trim(), line));
+      } else {
+        open.push({ statement, outer: target });
+        target = statement.branches[0].body;
+      }
+    } else if ((m = /^else\s*if\b(.+?)\bthen$/i.exec(text))) {
+      if (!open.length) fail("Else If without If");
+      const branch = { line, when: expression(m[1], line), body: [] };
+      open.at(-1).statement.branches.push(branch);
+      target = branch.body;
+    } else if (/^else$/i.test(text)) {
+      if (!open.length) fail("Else without If");
+      target = open.at(-1).statement.otherwise;
+    } else if (/^end\s*if$/i.test(text)) {
+      if (!open.length) fail("Endif without If");
+      target = open.pop().outer;
+    } else target.push(simple(text, line));
+  }
+  if (open.length) throw new Error(`Line ${open.at(-1).statement.line}: If without Endif`);
+  if (!lines[0].body.length && lines.length > 1) lines.shift();
+  return { declared, functions, args, lines };
+}
+
+/** Text without comments and empty lines; a line that ends with ~ goes on in the next one. */
+function* statements(code) {
+  let text = "";
+  let start = 0;
+  for (const [i, raw] of code.split(/\r\n?|\n/).entries()) {
+    const part = raw.replace(/'.*$/, "").trim();
+    if (!text) start = i + 1;
+    text = `${text} ${part}`.trim();
+    if (text.endsWith("~")) text = text.slice(0, -1).trim() || " ";
+    else {
+      if (text) yield { line: start, text };
+      text = "";
+    }
+  }
+  if (text.trim()) yield { line: start, text: text.trim() };
+}
+
+function simple(text, line) {
+  let m;
+  if ((m = /^return\b(.*)$/i.exec(text)))
+    return { kind: "return", line, value: m[1].trim() ? expression(m[1], line) : { op: "number", value: 0 } };
+  if ((m = /^go\s*to\s+([A-Za-z_]\w*)$/i.exec(text))) return { kind: "goto", line, label: m[1] };
+  if ((m = /^turn\s+(on|off)\s+(.+)$/i.exec(text)))
+    return { kind: "set", line, names: names(m[2]), value: { op: "number", value: Number(/on/i.test(m[1])) } };
+  m = /^set\s+(.+?)\s+(?:to|=)\s+(.+)$/i.exec(text) || /^([A-Za-z_][\w ,]*?)\s*=\s*(.+)$/.exec(text);
+  if (m && !/^(if|while|for|select|case|repeat|wait)\b/i.test(text))
+    return { kind: "set", line, names: names(m[1]), value: expression(m[2], line) };
+  throw new Error(`Line ${line}: this statement is not supported yet: ${text}`);
+}
+
+/** Lowest first: or, and, not, comparison, + -, * / mod, power, sign. */
+function expression(text, line) {
+  const bad = (near) => new Error(`Line ${line}: expression not understood near "${near ?? "the end"}"`);
+  const tokens = [];
+  const source = text.trim();
+  TOKENS.lastIndex = 0;
+  while (TOKENS.lastIndex < source.length) {
+    const at = TOKENS.lastIndex;
+    const m = TOKENS.exec(source);
+    if (!m) throw bad(source.slice(at));
+    tokens.push(m[1]);
+  }
+  let i = 0;
+  const is = (...words) => words.includes(tokens[i]?.toLowerCase());
+  const next = (...words) => is(...words) && tokens[i++].toLowerCase();
+  const chain = (operand, ops) => () => {
+    let left = operand();
+    for (let op; (op = next(...ops));) left = { op: op === "&" ? "and" : op, a: left, b: operand() };
+    return left;
+  };
+
+  const sign = () => (next("-") ? { op: "negative", a: sign() } : next("+") ? sign() : atom());
+  const power = () => {
+    const a = sign();
+    return next("^", "**") ? { op: "^", a, b: power() } : a;
+  };
+  const sum = chain(chain(power, ["*", "/", "mod"]), ["+", "-"]);
+  const comparison = () => {
+    const a = sum();
+    if (next("is")) {
+      const not = next("not");
+      const r = next("on", "true") ? { op: "truth", a } : next("off", "false") ? { op: "not", a } : { op: "=", a, b: sum() };
+      return not ? { op: "not", a: r } : r;
+    }
+    const op = next("=", "<>", "!=", "<", ">", "<=", ">=");
+    return op ? { op: op === "!=" ? "<>" : op, a, b: sum() } : a;
+  };
+  const not = () => (next("not") ? { op: "not", a: not() } : comparison());
+  const or = chain(chain(not, ["and", "&"]), ["or"]);
+  function atom() {
+    const t = tokens[i++];
+    if (t === "(") {
+      const e = or();
+      if (!next(")")) throw bad(tokens[i]);
+      return e;
+    }
+    if (/^[\d.]/.test(t ?? "x")) return { op: "number", value: Number(t) };
+    if (!t || !/^[A-Za-z_]/.test(t) || WORDS.has(t.toLowerCase())) throw bad(t);
+    if (/^(on|true)$/i.test(t)) return { op: "number", value: 1 };
+    if (/^(off|false)$/i.test(t)) return { op: "number", value: 0 };
+    if (!next("(")) return { op: "name", name: t };
+    const args = [];
+    if (!is(")"))
+      do args.push(or());
+      while (next(","));
+    if (!next(")")) throw bad(tokens[i]);
+    return { op: "call", name: t, args };
+  }
+
+  const e = or();
+  if (i !== tokens.length) throw bad(tokens[i]);
+  return e;
+}
