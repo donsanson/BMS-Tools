@@ -38,7 +38,7 @@ Update this file after every meaningful implementation change.
 
 ## Next Up
 
-- **Program Tester (unit 19), built 2026-12-17, not published:** first version with screen. Memory, timer and PID blocks compared with the Menta editor's simulation and corrected (spec 19). Next: compare scripts with a live server; then test sheets with PASS / FAIL, Excel report and before / after comparison. Open: who writes the expected results; is a spare server or controller available.
+- **Program Tester (unit 19), built 2026-12-17:** first version with screen. Memory, timer and PID blocks compared with the Menta editor's simulation and corrected (spec 19). Next: compare scripts with a live server; then test sheets with PASS / FAIL, Excel report and before / after comparison. Open: who writes the expected results; is a spare server or controller available.
 - **Upgrade Validator, requested 2026-12-17:** units 14, 15, 17 and 18 are built. Possible next: batch mode for several pairs, trend history, comments per item. Left: commit both repos, try the `.exe` on a second computer, GitHub repo and CI for the app, a signing certificate.
 - **Requested 2026-12-16 (Binding Studio unit 16, not started):** validation as separate options by use case (check an existing system / final validation after binding: verify a re-export or backup against the package manifest), clear selection of the bindings wanted, export of the bound XML made unambiguous on screen and verified per scenario. What exists and the gaps: `context/working-with-claude.md` → "Waiting".
 - Site test: import a Binding Studio package produced by the web version into a WorkStation/PCT copy (offline checks pass; live import not yet verified), including one with graphic and alarm bindings, and one **generated unit** (unit 12).
@@ -71,4 +71,4 @@ Update this file after every meaningful implementation change.
 ## Session Notes
 
 - Real test data (not in git) and machine paths: `context/local.md` (git-ignored). Browser copies go in `.local-test/`.
-- Repo stays public (GitHub Pages on the free plan); revisit when moving hosting.
+- GitHub Pages turned off on 2026-12-17 at the user's request: the tools run locally. The repository itself stays public (user decision, same day).

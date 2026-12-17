@@ -25,7 +25,7 @@ BMS Upgrade Validator.exe  (.NET 8, WPF, one window)
          served from the install folder's web\ (virtual host mapping, no web server, no network)
 ```
 
-- The `web\` folder is a copy of `index.html`, `assets/`, `src/`, `vendor/` from this repo (the same files GitHub Pages serves). No change to the engines.
+- The `web\` folder is a copy of `index.html`, `assets/`, `src/`, `vendor/` from this repo (the same files the web version uses). No change to the engines.
 - Everything still runs inside the page: backups are read in memory, nothing is written except the report the user saves. The .NET part only hosts, saves files and passes double-clicked files in.
 
 ## Repository layout: a separate private repository (decided 2026-12-17)

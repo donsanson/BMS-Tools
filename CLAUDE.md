@@ -1,6 +1,6 @@
 # BMS Tools — start here
 
-Browser-only engineering tools for EcoStruxure Building Operation projects. Static site (no backend, no build step), files never leave the browser. Repo: `donsanson/ebo-upgrade-validator` (public, GitHub Pages: https://donsanson.github.io/ebo-upgrade-validator/).
+Browser-only engineering tools for EcoStruxure Building Operation projects. Static site (no backend, no build step), files never leave the browser. Repo: `donsanson/BMS-Tools` (named `ebo-upgrade-validator` until 2026-12-17; the local folder is still `EBO-Upgrade-Validator`) (public; GitHub Pages turned off on 2026-12-17 at the user's request: the tools run locally with `npm start`).
 
 ## Quick facts
 

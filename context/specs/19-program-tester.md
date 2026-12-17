@@ -1,6 +1,6 @@
 # Unit 19: Program Tester
 
-**Built 2026-12-17, not released.** Requested by the user: an engineer forces values like in EBO, but offline and from a backup, for Function Block and Script programs, and can follow the logic. First version of a separate tool in this suite. How it works: `context/tools/program-tester.md`.
+**Built 2026-12-17.** Requested by the user: an engineer forces values like in EBO, but offline and from a backup, for Function Block and Script programs, and can follow the logic. First version of a separate tool in this suite. How it works: `context/tools/program-tester.md`.
 
 ## Scope
 
