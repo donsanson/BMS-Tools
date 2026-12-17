@@ -21,7 +21,7 @@ Two tools today:
 sequenceDiagram
     actor E as Engineer
     participant B as Browser tab
-    participant H as Static host (local server today)
+    participant H as Static host (GitHub Pages today)
     E->>B: open https://…/#/tools/binding-studio
     B->>H: GET index.html, CSS, JS modules, vendor libs (sql.js, JSZip, ExcelJS)
     H-->>B: static files only
@@ -141,7 +141,7 @@ Because all processing is in the browser, **hosting = serving static files over 
 
 | Option | Access control | Effort | Fits |
 |---|---|---|---|
-| **A. GitHub Pages (turned off 2026-12-17)** — `https://<owner>.github.io/…` | none: public URL | none | demos, individuals. Data still never leaves the browser, but anyone can open the tool and you cannot restrict or brand it. |
+| **A. GitHub Pages (today)** — `https://<owner>.github.io/…` | none: public URL | none | demos, individuals. Data still never leaves the browser, but anyone can open the tool and you cannot restrict or brand it. |
 | **B. Cloud static hosting behind company sign-in** — Azure Static Web Apps with Microsoft Entra ID, AWS S3 + CloudFront with Cognito/IdP, Cloudflare Pages + Access | company SSO in front of the files | low (hours) | **recommended first step** for an organisation on Microsoft 365 / a cloud |
 | **C. Intranet web server** — IIS (Windows Authentication), nginx/Apache behind the company reverse proxy | Windows / AD sign-in or VPN only | low | organisations that keep tools on-premises |
 | **D. Offline package** — ZIP of the site + `npm start` (local Node server), or a small packaged desktop app | the laptop | low / medium | commissioning laptops on site without internet |

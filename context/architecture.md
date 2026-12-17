@@ -14,7 +14,7 @@ End-to-end explanation, hosting options for an organisation and current gaps: `s
 | Libraries delivery | Vendored copies in `vendor/` (same origin) | No CDN at runtime |
 | Tests / CLI | Node ≥ 20, `node --test`, same engine modules | Engine tests on synthetic data; CLI |
 | Quality | ESLint 9, Prettier 3, GitHub Actions, Dependabot | `npm run check` = CI |
-| Hosting | Local only since 2026-12-17 (`npm start`); any static host works | No server code |
+| Hosting | Any static host (GitHub Pages today) | No server code |
 | Auth | None yet (planned: admin / engineer roles) | See Auth and Access Model |
 
 ## System Boundaries

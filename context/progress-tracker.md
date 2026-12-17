@@ -71,4 +71,4 @@ Update this file after every meaningful implementation change.
 ## Session Notes
 
 - Real test data (not in git) and machine paths: `context/local.md` (git-ignored). Browser copies go in `.local-test/`.
-- GitHub Pages turned off on 2026-12-17 at the user's request: the tools run locally. The repository itself stays public (user decision, same day).
+- Repo stays public, website on GitHub Pages (user decision 2026-12-17, after it was off for a short time): https://donsanson.github.io/BMS-Tools/. Every push to `main` updates it.
