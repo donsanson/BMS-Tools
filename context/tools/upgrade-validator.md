@@ -5,13 +5,15 @@ Prove an SBO → EBO server upgrade lost nothing: compare the `.xbk` backup take
 
 ## Inputs / outputs
 - In: two `.xbk` backups of the same server (ZIP: `Configuration/configuration.db` SQLite + `UDT/` program/graphic files + marker files like `1.9.2.45.serverrevision`, `_Site_Servers_AS1.servername`).
-- Out: screen (verdict, check list, explorer tabs) and Excel report (`Database Validation` sheet first, then Checklist Evidence, Summary, Issues, Points, IO Points, Objects, Properties, Bindings, Programs & Graphics, Code Differences, Unresolved References). CLI: `node scripts/cli.mjs before.xbk after.xbk report.xlsx`.
+- Out: screen (verdict, check list, explorer tabs) and Excel report (one-page `Summary` first, then `Database Validation`, Checklist Evidence, Issues, Points, IO Points, Objects, Properties, Bindings, Programs & Graphics, Code Differences, Unresolved References). CLI: `node scripts/cli.mjs before.xbk after.xbk report.xlsx`.
 
 ## Module map (`src/tools/upgrade-validator/`)
 | File | Role |
 |---|---|
+| `pair.js` | `checkPair(before, after)`: same backup twice refused; wrong way round, different servers, same version, both SBO / both EBO warn. Shown in screen, CLI, Excel |
 | `compare.js` | Match objects (path → case → unique move), compare effective property values, bindings, program/graphic content; severities; verdict |
-| `checklist.js` | `CHECKLIST` (18 items) + `ADDITIONAL` (A1–A4) as data `{no, group, text, evaluate(ctx)}` → OK / NOK / Site test / N/A |
+| `checklist.js` | `CHECKLIST` (18 items) + `ADDITIONAL` (A1–A6) as data `{no, group, text, action, evaluate(ctx)}` → OK / NOK / Site test / N/A. An item returns its open rows in `rows`; A6 (last) reports every open row (Medium or worse) no other item has reported, so a new item must return `rows` too |
+| `outcome.js` | The result in plain words: title, sentence, availability table, what was not compared, findings of site / System folder. Sets the verdict |
 | `points.js` | One roll-up row per point (IO, AV/BV, BACnet/Modbus points) |
 | `report.js` | ExcelJS workbook (styles from `src/core/excel.js`) |
 | `view.js`, `tables.js`, `index.js` | Screen, explorer column definitions, mount |
@@ -24,10 +26,18 @@ Shared: `src/core/xbk.js` (open backup), `src/core/model.js` (snapshot: objects,
 - `private.C…` program types become `udt.x.y` in EBO: content is compared, not the type name. b3 controller scripts (`bacnet.b3.script.*`) are Script Programs.
 - Check list item 9 (simulate programs) is always "Site test". Modbus items 13–17 are N/A when the server has no Modbus objects outside `/System`.
 - System folder severities are lowered one level.
+- Binding re-pointed or disabled after the upgrade: High, item 18 NOK (and 6 / 8 / 11 / 17 by kind). Description changed: Medium, NOK in the item of its kind (user, 2026-12-17).
+- Server settings (server object `/`) are compared only with the option `includeServer` (off by default, user 2026-12-17): off → item 1 N/A, item 18 does not ask to re-attach.
+- `script.Function` is a Script Program: its code is compared. `modbus.folder.*` → plain folder is done by the upgrade (OK).
+- PASS only when no item is NOK (v2.8.0). Switched off (`Enabled`, `DisabledByConfiguration`) or overridden (`OverrideState`) after the upgrade: High, also when stored values are left out; not when a binding writes it.
+- A lost user account or group (`/System/Domains`, `account.*`) is Critical; other System objects are not. The availability table counts users and groups only (`isUserOrGroup`); lost permissions and settings get their own line, added ones do not.
+- A changed stored BACnet value is Medium even if a controller program may write it: the backup does not tell.
+- Different servers never PASS (at least REVIEW).
 
 ## Tests and data
-- `test/engine.test.mjs`, `test/checklist.test.mjs` (synthetic backups from `test/fixture.mjs`).
+- `test/engine.test.mjs`, `test/checklist.test.mjs`, `test/upgrade-detection.test.mjs` (planted faults, pairing, broken files, CLI exit codes; synthetic backups from `test/fixture.mjs`).
+- `test/upgrade-site.test.mjs`: expected check list on eight real sites (server settings off and on) and 14 planted faults on sites 1 and 2; paths in `.local-test/upgrade-sites.json` (git-ignored) or the file named by `UV_FIXTURES`; skips when absent.
 - Real backups (not in git): two upgrade projects; locations and expected check-list results in `context/local.md`.
 
 ## Status / limits
-Done (v2.0.0). Compares stored configuration, not live values; history databases not compared; checked on SBO 1.9 → EBO 7.1 AS-P/AS-P-3.
+Done (v2.0.0; detection fixes v2.6.0, unit 14; server settings option v2.7.0, unit 17; clear result v2.8.0, unit 18). Windows app: unit 15, separate repo `BMS-Upgrade-Validator-Desktop`; behaviour is changed here only, then the app is rebuilt. Compares stored configuration, not live values; history databases not compared; checked on SBO 1.9 → EBO 7.1 AS-P/AS-P-3.

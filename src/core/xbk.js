@@ -8,6 +8,8 @@
 // `env` supplies the libraries so the same code runs everywhere:
 //   { JSZip, SQL /* initialised sql.js */, gunzip: async (Uint8Array) => Uint8Array }
 
+import { sha256Hex } from "./hash.js";
+
 export const DB_MEMBER = "Configuration/configuration.db";
 
 export class BackupError extends Error {}
@@ -59,7 +61,18 @@ export async function openBackup(data, fileName, env, onProgress = () => {}) {
   } catch {
     throw new BackupError(`${fileName}: not a valid .xbk archive (could not read it as ZIP).`);
   }
-  const names = Object.keys(zip.files);
+  let names = Object.keys(zip.files);
+  // A download may be a .zip that holds the .xbk: open the one backup inside.
+  const inner = zip.file(DB_MEMBER) ? [] : names.filter((n) => /\.xbk$/i.test(n) && !zip.files[n].dir);
+  if (inner.length > 1) throw new BackupError(`${fileName}: ${inner.length} .xbk backups inside. Unzip it and choose one of them.`);
+  if (inner.length) {
+    try {
+      zip = await env.JSZip.loadAsync(await zip.file(inner[0]).async("uint8array"));
+    } catch {
+      throw new BackupError(`${fileName}: ${inner[0]} inside is not a valid .xbk archive (could not read it as ZIP).`);
+    }
+    names = Object.keys(zip.files);
+  }
   const info = {
     fileName,
     serverName: "",
@@ -70,6 +83,8 @@ export async function openBackup(data, fileName, env, onProgress = () => {}) {
     serial: "",
     product: "Unknown",
     dbSize: 0,
+    dbHash: "",
+    fileHash: "",
   };
   parseMarkers(names, info);
   // Server path as the server names itself ("guid|/Server" lines; "me" holds its own guid).
@@ -92,6 +107,11 @@ export async function openBackup(data, fileName, env, onProgress = () => {}) {
   onProgress(`Reading database from ${fileName}`);
   const dbBytes = await dbFile.async("uint8array");
   info.dbSize = dbBytes.length;
+  // Web Crypto is missing on plain http:// hosts; the fingerprints are then left empty.
+  if (globalThis.crypto?.subtle) {
+    info.dbHash = await sha256Hex(dbBytes);
+    info.fileHash = await sha256Hex(data);
+  }
   let db;
   try {
     db = new env.SQL.Database(dbBytes);

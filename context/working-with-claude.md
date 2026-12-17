@@ -9,6 +9,10 @@ Everything a new chat needs besides `CLAUDE.md` and the other context files: how
 
    > Read `CLAUDE.md`, `context/local.md`, `context/progress-tracker.md`, `context/working-with-claude.md` and, for Binding Studio, `context/tools/binding-studio.md` and `context/tools/binding-studio-workflow.md`. Use the karpathy-guidelines skill for code and the impeccable skill for UI. Follow the spec-per-unit method. Then: …
 
+   For the **Upgrade Validator** (detection fixes, then the Windows `.exe`):
+
+   > Read `CLAUDE.md`, `context/local.md`, `context/progress-tracker.md`, `context/working-with-claude.md`, `context/tools/upgrade-validator.md`, `context/architecture.md`, `context/specs/14-upgrade-validator-detection.md` and `context/specs/15-upgrade-validator-desktop.md`. Use the karpathy-guidelines skill for code and the impeccable skill for UI. Follow the spec-per-unit method. Start with unit 14: ask me decisions D1–D2 from its spec, then build it, test it on the real backups in `local.md`, and update the docs. Then unit 15 the same way (decisions D1–D5 first). Unit 15 is built in the separate desktop folder `C:\dev\BMS-Upgrade-Validator-Desktop` (own private repo, outside OneDrive, its own `CLAUDE.md`): open that chat on the desktop folder and add this repo as a second folder.
+
 3. Check `git status` first: another chat may have left uncommitted work. Never overwrite or revert it; build on it.
 4. Browser preview: `npm start` (port 8080), or the preview launcher `bms-tools` (its `launch.json` lives in the chat's folder under `.claude/`; location in `context/local.md`).
 
@@ -51,11 +55,19 @@ Other skills exist on the machine (e.g. EBO 3D graphics conversion) but belong t
 | Chat | Units | State |
 |---|---|---|
 | "Upgrade Validator / platform" chat (the first one) | 01–08: Upgrade Validator 1.0/2.0, platform shell, context system, safe XML core, Binding Studio engine + screen, all application bindings (2.2.0), hub + copy (2.3.0) | committed and pushed up to 2.3.0 |
+| "Upgrade Validator / platform" chat, later (2026-12-16/17) | handoff docs, explainer page, broken-input and planted-fault tests of both tools on real files, specs 14 and 15 | committed; probe scripts stay in `.local-test/` (see `local.md`) |
 | "BMS Modbus binding studio integration" | 12–13: server backups, equipment replicate/generate, reference system, Bind automatically (2.4.0, 2.5.0), `system-design.md`, `tools/binding-studio-workflow.md` | committed with the handoff docs on 2026-12-16 (2.5.0); real SITE_E tags moved out of the tests into `.local-test/site-codes.json` |
 
-Units 09–11 (backend, auth, AI) are planned, not started.
+Units 09–11 (backend, auth, AI) are planned, not started. Units 14–15 (Upgrade Validator detection fixes and Windows app) have specs and are next; unit 16 (Binding Studio validation modes) is requested.
 
-## Waiting (requested 2026-12-16, not built in either chat)
+## Testing with broken and wrong inputs (how it was done, 2026-12-16)
+
+- Engines are pure, so faults can be planted in Node without the screen: copy a real backup, edit its `Configuration/configuration.db` with sql.js (`env.SQL` from `scripts/node-env.mjs`), re-zip with JSZip, run `compareSnapshots` + `buildChecklist`, compare with the unmodified baseline.
+- Pick targets from the snapshot tree (`loadSnapshot(...).objects`, `byId`), **not** straight from `ObjectInstance`: most rows there are type-library templates outside the server tree (one site: 21,135 rows, 1,086 real objects), and changing them shows nothing.
+- Values written by a binding or read from IO are live and graded Info/Low by design: plant setpoint changes on **unbound** value points.
+- Binding Studio: the 29 rules are `audit(project)` (step 4); `project.validate()` is only the narrow pre-export graph check.
+
+## Waiting: Binding Studio unit 16 (requested 2026-12-16, spec not written)
 
 The user's request, summarised: internal variables to graphics as a first-class case; explain the workflow options; on the output side, a clear way to select the bindings wanted and to validate them; **validation as separate options by use case** — (a) check a pre-existing system, (b) final validation after binding; resolve the confusion at the **export of the bound XML** and verify the export is correct in every scenario, documenting where it works and where it does not.
 
@@ -65,7 +77,7 @@ What already exists (so the next unit builds on it, not beside it):
 - Before-export validation: step 3 "Validate selection" (patch copies, audit, diff, fingerprint) → acknowledge → "Export package".
 - Export: ZIP with `NN_<file>_bound.xml`, `manifest.json`, `changes.diff`, `IMPORT_NOTES.txt`; import steps in `binding-studio-workflow.md` §6.
 
-Gaps to spec as the next unit (number it after the highest unit in `00-build-plan.md`):
+Gaps to spec as unit 16 (`context/specs/16-binding-studio-validation-modes.md`):
 - A visible choice of mode at the start (or in step 4): **Check an existing system** (audit only, no rules) vs **Bind** vs **Verify after binding**.
 - **Verify after binding**: load the re-exported XML (or a new backup) plus the package `manifest.json`, confirm each written reference exists, resolves and reads the same source, and that nothing else changed; report what is missing.
 - Export clarity on screen: which files changed and which to import, into which folder, in which order, and that unchanged files are not in the package; what each warning means.

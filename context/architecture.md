@@ -27,6 +27,7 @@ End-to-end explanation, hosting options for an organisation and current gaps: `s
 - `scripts/` — Node-only: CLI, local static server, library vendoring, Node library wiring.
 - `test/` — Node tests; fixtures generated in code.
 - `context/` — the context files and specs that drive development.
+- Windows app (separate private repository `BMS-Upgrade-Validator-Desktop`) — embeds `index.html`, `assets/`, `src/core`, `src/shell`, `src/tools/upgrade-validator` and `vendor/` in one `.exe`. It relies on `?tools=` (`visibleTools` in `registry.js`), the `window.chrome.webview` message in the Upgrade Validator's `view.js`, and the `binding-studio.css` line in `index.html`, which its build removes.
 
 ### Upgrade Validator data flow
 

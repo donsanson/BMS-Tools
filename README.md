@@ -42,13 +42,13 @@ Additional checks (graphics, BACnet interface, entered setpoints, engineering ad
 
 | Severity | Meaning |
 |---|---|
-| **Critical** | Lost in the upgrade: object, program or binding missing |
-| **High** | Configuration value, program code or binding source differs, or a value is newly forced |
-| **Medium** | Stored setpoint, description or type differs |
+| **Critical** | Lost in the upgrade: object, program, binding or user account missing |
+| **High** | Configuration value, program code or binding source differs, or a value is newly forced, overridden or switched off |
+| **Medium** | Entered value, description, type or binding update setting differs |
 | **Low** | Minor, pre-existing, or a value a program calculates at runtime |
 | **Info** | Expected: new property in the new version, live value written by a binding, hardware identity, timestamps |
 
-The overall verdict is **PASS** (nothing differs), **REVIEW** (nothing lost, differences to review) or **FAIL** (something was lost).
+The result says whether everything is still there: **ALL AVAILABLE, NO OPEN ITEMS** (PASS), **ALL AVAILABLE, n ITEMS TO CHECK** (REVIEW) or **ITEMS MISSING** (FAIL).
 
 ## Binding Studio
 
@@ -86,7 +86,13 @@ npm install
 node scripts/cli.mjs before.xbk after.xbk report.xlsx
 ```
 
-Options: `--no-system`, `--no-variables`, `--issues-only`. The exit code is `1` when the verdict is FAIL.
+Options: `--no-system`, `--no-variables`, `--server-settings` (also compare network settings and the Enterprise Server path), `--issues-only`. Warnings about the pair (different servers, wrong way round, no upgrade between them) go to stderr.
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Validated: PASS or REVIEW |
+| `1` | Validated: FAIL |
+| `2` | Not validated: wrong arguments, unreadable backup, or the same backup given twice |
 
 ## Development
 

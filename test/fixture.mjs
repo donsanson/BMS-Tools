@@ -24,18 +24,40 @@ const TYPES = [
   [5, "server.point.AV", "Analog Value", ""],
   [6, "script.Program", "Script Program", ""],
   [7, "system.placeholder.Nonexist", "Placeholder", ""],
+  [9, "alarm.ChangeOfState", "Change of state alarm", ""],
+  [10, "trend.log.Interval", "Interval trend log", ""],
+  [11, "modbus.network.MasterDevice", "Modbus master device", ""],
+  [12, "modbus.network.TCPDevice", "Modbus TCP device", ""],
+  [13, "modbus.folder.SlaveFolder", "Modbus slave folder", ""],
+  [14, "script.Function", "Script Function", ""],
+  [15, "alarm.OutOfRange", "Out of range alarm", ""],
+  [17, "bacnet.point.analog.Value", "BACnet analog value", ""],
+  [18, "account.NSPUserAccount", "User account", ""],
+  [20, "account.PathPermission", "Permission", ""],
+  [19, "system.time.TimeZone", "Time zone", ""],
 ];
 
 /**
  * @param {object} v variation: { revision, scale, setpoint, script, dropTrend, binding, forced, udtType }
+ * and, all optional: server, time (markers); descr, forcedIo, dropIo, dropAlarm, dropLog, logName;
+ * logSource (object the trend log reads), logDisabled, programDisabled (bindings);
+ * alarmType; serverProps (name → value on the server object); meter (type of a Modbus device),
+ * meterIp, meterFolder (type); functionCode; external (the trend log reads another server);
+ * logEnabled, programEnabled, alarmDisabled, ioOverride (booleans; null = stored without a value);
+ * logRate (transfer rate), logDelta (delta filter); bacnet ({ property: value } of a BACnet value);
+ * user (account name), permission (name of a permission of that user); timeZone; appDescr (description of the Application folder)
  */
 export async function makeBackup(env, v) {
   const db = new env.SQL.Database();
   db.exec(SCHEMA);
   const udtType = v.udtType;
-  for (const [id, name, disp, base] of [...TYPES, [8, udtType, "Script Program", "script.Program"]])
+  for (const [id, name, disp, base] of [
+    ...TYPES,
+    [8, udtType, "Script Program", "script.Program"],
+    [16, `${udtType}fn`, "Script Function", "script.Function"],
+  ])
     db.run("insert into ObjectType(Id,Name,DisplayName,Base) values (?,?,?,?)", [id, name, disp, base]);
-  db.run("insert into ObjectTypeAncestor(ChildId,AncestorId) values (3,4),(8,6)");
+  db.run("insert into ObjectTypeAncestor(ChildId,AncestorId) values (3,4),(8,6),(16,14)");
   db.run("insert into UnitCategory(Id,Name) values (1,'none'),(6,'current'),(26,'pressure')");
   db.run("insert into Unit values (1,1,'NoUnit','NoUnit','',1,2,1),(1,6,'A','A','',1,2,1),(3,26,'kPa','kPa','',1,2,1)");
   db.run("insert into PropertyType(Id,Name,Base,EnumType) values (1,'io.pt.InputChannelEnum','system.pt.Int8',1)");
@@ -65,46 +87,108 @@ export async function makeBackup(env, v) {
     );
     return db.exec("select last_insert_rowid()")[0].values[0][0];
   };
+  const flag = (oid, name, cls, on) => {
+    if (on === undefined) return;
+    db.run(
+      "insert into PropertyInstance(ObjectInstanceId,Name,PropertyClass,TypeName,UnitId,DataType,IntValue,NullIs) values (?,?,?,'system.pt.Boolean',65537,1,?,?)",
+      [oid, name, cls, on === null ? null : Number(on), on === null ? 1 : 0],
+    );
+  };
   const root = obj(0, "server.AS-P", "~", "Test server");
   const io = obj(root, "system.base.Folder", "IO Bus");
-  const app = obj(root, "system.base.Folder", "Application");
-  const pt = obj(io, "io.point.CurrentInput", "PT-01", "Supply pressure");
+  const app = obj(root, "system.base.Folder", "Application", v.appDescr ?? "");
+  const pt = obj(io, "io.point.CurrentInput", "PT-01", v.descr ?? "Supply pressure");
   prop(pt, "EngTopOfScale", 0, "system.pt.Float", kPa, 4, null, v.scale, null);
   prop(pt, "InputChannelNumber", 0, "io.pt.InputChannelEnum", 65537, 2, 2, null, null);
   const sp = obj(app, "server.point.AV", "Setpoint", "Pressure setpoint");
   const spValue = prop(sp, "Value", 6, "system.pt.Double", 65537, 0, null, null, null);
   db.run("insert into ConfiguredVariableValue values (?,?,?,?,?,?,0)", [sp, "Value", 5, null, v.setpoint, null]);
   if (v.forced) db.run("insert into ForcedVariables values (?,?,?,?,?,?,0)", [sp, "Value", 5, null, 1, null]);
-  if (!v.dropTrend) obj(app, "server.point.AV", "Trend helper", "Only in old");
+  if (v.forcedIo) db.run("insert into ForcedVariables values (?,?,?,?,?,?,0)", [pt, "Value", 5, null, 1, null]);
+  if (!v.dropIo) obj(io, "io.point.CurrentInput", "PT-02", "Return pressure");
+  const helper = v.dropTrend ? null : obj(app, "server.point.AV", "Trend helper", "Only in old");
+  if (!v.dropAlarm)
+    flag(obj(app, v.alarmType ?? "alarm.ChangeOfState", "PT-01_Alm", "Pressure alarm"), "DisabledByConfiguration", 0, v.alarmDisabled);
+  flag(pt, "OverrideState", 6, v.ioOverride);
   const prog = obj(app, udtType, "Control");
+  flag(prog, "Enabled", 6, v.programEnabled);
   const progIn = prop(prog, "Input1", 6, "system.pt.Float", 65537, 0, null, null, null);
   if (v.binding)
-    db.run("insert into BindingEntry(SubjectId,SubjectPropertyId,TargetId,TargetProperty,Disabled) values (?,?,?,?,0)", [
+    db.run("insert into BindingEntry(SubjectId,SubjectPropertyId,TargetId,TargetProperty,Disabled) values (?,?,?,?,?)", [
       prog,
       progIn,
       pt,
       "Value",
+      v.programDisabled ? 1 : 0,
     ]);
+  if (!v.dropLog) {
+    const log = obj(app, "trend.log.Interval", v.logName ?? "Setpoint_TL");
+    const logged = prop(log, "LoggedPoint", 6, "system.pt.Double", 65537, 0, null, null, null);
+    flag(log, "Enabled", 6, v.logEnabled);
+    db.run(
+      "insert into BindingEntry(SubjectId,SubjectPropertyId,TargetId,TargetProperty,Disabled,TransferRate,DeltaFilter,Retransmit) values (?,?,?,?,?,?,?,0)",
+      [
+        log,
+        logged,
+        v.external ? 9000 : v.logSource === "Trend helper" ? helper : sp,
+        "Value",
+        v.logDisabled ? 1 : 0,
+        v.logRate ?? 10,
+        v.logDelta ?? 0,
+      ],
+    );
+  }
+  if (v.external) db.run("insert into ObjectInstancePath values (9000,'/Site/Servers/AS9/Application/Remote',0)");
+  for (const [name, value] of Object.entries(v.serverProps ?? {})) prop(root, name, 0, "system.pt.String", 65537, 6, null, null, value);
+  if (v.meter) {
+    const meter = obj(root, v.meter, "Meter");
+    prop(meter, "DeviceAddress", 0, "system.pt.Int32", 65537, 3, 1, null, null);
+    if (v.meterIp) prop(meter, "IPAddress", 0, "system.pt.String", 65537, 6, null, null, v.meterIp);
+    obj(meter, v.meterFolder ?? "modbus.folder.SlaveFolder", "Points");
+  }
+  if (v.functionCode) obj(app, `${udtType}fn`, "Range");
+  if (v.bacnet) {
+    const point = obj(app, "bacnet.point.analog.Value", "BV-01");
+    for (const [name, value] of Object.entries(v.bacnet)) prop(point, name, 6, "system.pt.Double", 65537, 5, null, value, null);
+  }
+  const system = v.user || v.timeZone ? obj(root, "system.base.Folder", "System") : 0;
+  if (v.user) {
+    const user = obj(obj(obj(system, "system.base.Folder", "Domains"), "system.base.Folder", "Local"), "account.NSPUserAccount", v.user);
+    if (v.permission) obj(user, "account.PathPermission", v.permission);
+  }
+  if (v.timeZone)
+    prop(
+      obj(obj(system, "system.base.Folder", "Time Settings"), "system.time.TimeZone", "Time Zone"),
+      "LongName",
+      0,
+      "system.pt.String",
+      65537,
+      6,
+      null,
+      null,
+      v.timeZone,
+    );
   void spValue;
 
   const zip = new env.JSZip();
   zip.file(`${v.revision}.serverrevision`, "");
-  zip.file("20260101-000000.backuptime", "");
-  zip.file("_Site_Servers_AS1.servername", "");
+  zip.file(`${v.time ?? "20260101-000000"}.backuptime`, "");
+  zip.file(`_Site_Servers_${v.server ?? "AS1"}.servername`, "");
   zip.file("server.AS-P.servertype", "");
   zip.file("Configuration/configuration.db", db.export());
-  const code = Buffer.from(v.script).toString("base64");
-  const pe = `<PEObject Version="1"><Code Version="1">${code}</Code></PEObject>`
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  const typeXml = (name, base, script) => {
+    const code = Buffer.from(script).toString("base64");
+    const pe = `<PEObject Version="1"><Code Version="1">${code}</Code></PEObject>`
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+    return `<ObjectType Name="${name}" Base="${base}"><Parameter Name="File"><InitValue Value="${pe}"/></Parameter></ObjectType>`;
+  };
   const stem = udtType.split(".").pop();
   const folder = udtType.startsWith("private.") ? "UDT/pr/private/" : "UDT/pu/udt/x/";
-  zip.file(
-    `${folder}${stem}.xml`,
-    `<ObjectType Name="${udtType}" Base="script.Program"><Parameter Name="File"><InitValue Value="${pe}"/></Parameter></ObjectType>`,
-  );
+  zip.file(`${folder}${stem}.xml`, typeXml(udtType, "script.Program", v.script));
+  if (v.functionCode) zip.file(`${folder}${stem}fn.xml`, typeXml(`${udtType}fn`, "script.Function", v.functionCode));
   db.close();
   return zip.generateAsync({ type: "uint8array" });
 }

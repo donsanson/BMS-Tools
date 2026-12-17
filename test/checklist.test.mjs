@@ -62,15 +62,15 @@ test("every point gets a roll-up of settings, value and bindings", async () => {
   assert.equal(io.readByAfter, 1, "the program reads the IO point");
 });
 
-test("the report starts with the filled check list", async () => {
+test("the report has the filled check list right after the summary", async () => {
   const r = await run({}, {});
   const bytes = await buildWorkbook(r, env.ExcelJS);
   const wb = new env.ExcelJS.Workbook();
   await wb.xlsx.load(bytes);
-  assert.equal(wb.worksheets[0].name, "Database Validation");
+  assert.equal(wb.worksheets[1].name, "Database Validation");
   assert.ok(wb.getWorksheet("Checklist Evidence"));
   assert.ok(wb.getWorksheet("Points"));
-  const ws = wb.worksheets[0];
+  const ws = wb.worksheets[1];
   assert.equal(ws.getCell("C4").value, CHECKLIST[0].text);
   assert.equal(ws.getCell("D9").value, STATUS.OK); // item 6: IO bus bindings
 });

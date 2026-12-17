@@ -1,8 +1,24 @@
 // Excel report for the Upgrade Validator (ExcelJS - same code in browser and Node).
 
 import { BRAND, SEV_FILL, SEV_FONT, STATUS_STYLE, solid, box, clip, addTable } from "../../core/excel.js";
+import { APP_VERSION } from "../../core/version.js";
 
-const VERDICT_FILL = { PASS: BRAND.green, REVIEW: "FFE08E0B", FAIL: "FFC62828" };
+const VERDICT_FILL = { PASS: BRAND.green, REVIEW: "FFA86400", FAIL: "FFC62828" };
+
+/** Pairing warnings as merged rows from `row`; returns the next free row. */
+function addPairWarnings(ws, result, row, lastColumn) {
+  for (const w of result.pair.warnings) {
+    ws.mergeCells(`A${row}:${lastColumn}${row}`);
+    const c = ws.getCell(`A${row}`);
+    c.value = `Warning: ${w}`;
+    c.font = { bold: true, color: { argb: BRAND.ink } };
+    c.fill = solid(SEV_FILL.High);
+    c.alignment = { vertical: "middle", wrapText: true };
+    ws.getRow(row).height = 30;
+    row++;
+  }
+  return row;
+}
 
 /**
  * "Database Validation" sheet in the same layout as the sign-off check list
@@ -13,7 +29,7 @@ function addChecklistSheets(wb, result) {
   if (!cl) return;
   const ws = wb.addWorksheet("Database Validation", {
     properties: { tabColor: { argb: BRAND.green } },
-    views: [{ showGridLines: false, state: "frozen", ySplit: 3 }],
+    views: [{ showGridLines: false, state: "frozen", ySplit: 3 + result.pair.warnings.length }],
   });
   ws.columns = [{ width: 7 }, { width: 14 }, { width: 62 }, { width: 16 }, { width: 80 }];
   const cell = (ref, value, style = {}) => {
@@ -39,19 +55,20 @@ function addChecklistSheets(wb, result) {
     fill: BRAND.green,
     color: BRAND.white,
   });
-  for (const [ref, v] of [
-    ["A3", "Sl No."],
-    ["B3", "Check list"],
-    ["D3", "Status (OK/NOK)"],
-    ["E3", "Remarks"],
+  const head = addPairWarnings(ws, result, 3, "E");
+  for (const [col, v] of [
+    ["A", "Sl No."],
+    ["B", "Check list"],
+    ["D", "Status (OK/NOK)"],
+    ["E", "Remarks"],
   ]) {
-    cell(ref, v, { bold: true, fill: BRAND.greenTint, alignment: { horizontal: "center" } });
+    cell(`${col}${head}`, v, { bold: true, fill: BRAND.greenTint, alignment: { horizontal: "center" } });
   }
-  ws.mergeCells("B3:C3");
+  ws.mergeCells(`B${head}:C${head}`);
   ws.getRow(1).height = 22;
   ws.getRow(2).height = 22;
-  ws.getRow(3).height = 20;
-  let r = 4;
+  ws.getRow(head).height = 20;
+  let r = head + 1;
   const groups = new Map();
   const writeItem = (it) => {
     cell(`A${r}`, it.no, { alignment: { horizontal: "center" } });
@@ -89,7 +106,7 @@ function addChecklistSheets(wb, result) {
   r++;
   const notes = [
     `Evaluated automatically from the backups: before = ${result.old.fileName} (${result.old.backupTime}), after = ${result.new.fileName} (${result.new.backupTime}).`,
-    'OK = identical / complete. NOK = open action, see remark. Site test = cannot be proven from a backup. N/A = not used on this server. Evidence for every item is on the "Checklist Evidence" sheet.',
+    'OK = identical / complete. NOK = open action, see remark. Site test = cannot be proven from a backup. N/A = not used on this server or not compared, see remark. Evidence for every item is on the "Checklist Evidence" sheet.',
   ];
   for (const n of notes) {
     ws.mergeCells(`A${r}:E${r}`);
@@ -130,6 +147,180 @@ function addChecklistSheets(wb, result) {
     }
   });
 }
+
+const SEVERITIES = {
+  Critical: "Lost in the upgrade (object, program, binding or user account missing)",
+  High: "Setting, program code or binding differs; value forced or switched off",
+  Medium: "Entered value, description, type or update setting differs",
+  Low: "Minor, or the same before and after",
+  Info: "Expected change, or new in the new version",
+  OK: "Identical",
+};
+
+/**
+ * First sheet, readable on its own: the result, what is still there, what to
+ * check, what was not checked, and what the report is based on.
+ */
+function addSummarySheet(wb, result, includeMatches) {
+  const { outcome, old, new: after, checklist } = result;
+  const ws = wb.addWorksheet("Summary", { properties: { tabColor: { argb: BRAND.green } }, views: [{ showGridLines: false }] });
+  ws.columns = [{ width: 24 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 13 }, { width: 70 }];
+  let r = 1;
+  /** One row; `spans` = [[first column, last column, value, style]]. Height follows the longest text. */
+  const put = (spans, height = 0) => {
+    for (const [from, to, value, style = {}] of spans) {
+      if (to !== from) ws.mergeCells(`${from}${r}:${to}${r}`);
+      const c = ws.getCell(`${from}${r}`);
+      c.value = value;
+      c.font = { size: style.size || 11, bold: !!style.bold, color: { argb: style.color || BRAND.ink } };
+      c.alignment = { vertical: style.top ? "top" : "middle", horizontal: style.center ? "center" : "left", wrapText: true };
+      if (style.fill) c.fill = solid(style.fill);
+      if (style.box) for (let i = ws.getColumn(from).number; i <= ws.getColumn(to).number; i++) ws.getRow(r).getCell(i).border = box;
+      const width = spanWidth(ws, from, to);
+      height = Math.max(height, 15.5 * Math.ceil((String(value).length * (style.size || 11)) / 11 / width));
+    }
+    ws.getRow(r++).height = height;
+  };
+  const heading = (text) => {
+    r++;
+    put([["A", "F", text, { bold: true, size: 13, color: BRAND.greenDark }]], 20);
+  };
+  const head = { bold: true, color: BRAND.white, fill: BRAND.green, box: true };
+
+  put([["A", "F", "Upgrade Validation Report", { bold: true, size: 18, color: BRAND.green }]], 28);
+  put([
+    [
+      "A",
+      "F",
+      `${checklist.server || "Server"}: ${old.product} ${old.revision} → ${after.product} ${after.revision}`,
+      { color: BRAND.muted },
+    ],
+  ]);
+  r = addPairWarnings(ws, result, r, "F");
+  put([["A", "F", outcome.title, { bold: true, size: 16, color: BRAND.white, fill: VERDICT_FILL[outcome.verdict] }]], 32);
+  put([["A", "F", outcome.text, { bold: true }]], 20);
+
+  heading("Is everything still there?");
+  put([
+    ["A", "A", "Kind", head],
+    ["B", "B", "Before", { ...head, center: true, fill: BRAND.before }],
+    ["C", "C", "After", { ...head, center: true, fill: BRAND.after }],
+    ["D", "D", "Missing", { ...head, center: true }],
+    ["E", "E", "Added", { ...head, center: true }],
+    ["F", "F", "Result", head],
+  ]);
+  for (const a of outcome.availability) {
+    const st = a.missing ? STATUS_STYLE.NOK : STATUS_STYLE.OK;
+    const number = { center: true, box: true };
+    put([
+      ["A", "A", a.label, { box: true }],
+      ["B", "B", a.before, number],
+      ["C", "C", a.after, number],
+      ["D", "D", a.missing, { ...number, bold: !!a.missing, color: a.missing ? STATUS_STYLE.NOK.font : undefined }],
+      ["E", "E", a.added, number],
+      ["F", "F", a.missing ? `${a.missing} missing` : "All there", { bold: true, box: true, fill: st.fill, color: st.font }],
+    ]);
+  }
+
+  heading("What to check");
+  const open = [...checklist.items, ...checklist.additional].filter((i) => i.status === "NOK");
+  if (!open.length) put([["A", "F", "Nothing: no check list item is open."]]);
+  else {
+    put([
+      ["A", "A", "Check list item", head],
+      ["B", "E", "What to do", head],
+      ["F", "F", "What was found", head],
+    ]);
+    for (const i of open)
+      put([
+        ["A", "A", `${i.no}  ${i.group === "Additional" ? i.text : i.group}`, { bold: true, top: true, box: true }],
+        ["B", "E", i.action, { top: true, box: true }],
+        ["F", "F", i.remark, { top: true, box: true }],
+      ]);
+    put([
+      [
+        "A",
+        "F",
+        'Every object behind these items is listed on the "Checklist Evidence" sheet, under the same number.',
+        { color: BRAND.muted },
+      ],
+    ]);
+  }
+
+  heading("Not checked");
+  for (const n of outcome.notCompared) put([["A", "F", `- ${n} (option off)`]]);
+  for (const n of ["Working of the programs, field devices and communication: test on site (item 9)", "Trend and event history"])
+    put([["A", "F", `- ${n}`]]);
+
+  heading("Backups compared");
+  const pair = (label, before, now, style = {}) =>
+    put([
+      ["A", "A", label, { bold: true, box: true }],
+      ["B", "E", before, { box: true, fill: BRAND.beforeTint, ...style }],
+      ["F", "F", now, { box: true, fill: BRAND.afterTint, ...style }],
+    ]);
+  put([
+    ["A", "A", "", { box: true }],
+    ["B", "E", "Before the upgrade", { ...head, fill: BRAND.before }],
+    ["F", "F", "After the upgrade", { ...head, fill: BRAND.after }],
+  ]);
+  pair("File", old.fileName, after.fileName);
+  pair("Version", `${old.product} ${old.revision}`, `${after.product} ${after.revision}`);
+  pair("Server", old.serverPath || old.serverName, after.serverPath || after.serverName);
+  pair("Server type", old.serverType, after.serverType);
+  pair("Backup time", old.backupTime, after.backupTime);
+  pair("SHA-256 of the file", old.fileHash || "not available", after.fileHash || "not available", { size: 9 });
+
+  heading("About this report");
+  const on = (x) => (x ? "on" : "off");
+  const { includeServer, includeVariables, includeSystem } = result.options;
+  for (const [label, text] of [
+    ["Made by", `EBO Upgrade Validator ${APP_VERSION}, ${result.generated.replace("T", " ").slice(0, 19)} UTC`],
+    ["Options", `Server settings ${on(includeServer)}, stored values ${on(includeVariables)}, System folder ${on(includeSystem)}`],
+    ["Detail sheets", includeMatches ? "All rows, also the identical ones" : "Only differences; identical rows were left out"],
+    ["Colours", "Grey columns = before the upgrade, green columns = after. A value that differs is bold red."],
+    [
+      "Live values",
+      "Values written by a binding or a running program change all the time; they are shown but not counted as a difference.",
+    ],
+  ])
+    put([
+      ["A", "A", label, { bold: true, top: true }],
+      ["B", "F", text, { top: true }],
+    ]);
+
+  heading("Findings by severity (all sheets)");
+  put([
+    ["A", "A", "Severity", head],
+    ["B", "B", "Site", { ...head, center: true }],
+    ["C", "C", "System folder", { ...head, center: true }],
+    ["D", "F", "Meaning", head],
+  ]);
+  for (const [s, text] of Object.entries(SEVERITIES))
+    put([
+      ["A", "A", s, { bold: true, box: true, fill: SEV_FILL[s], color: SEV_FONT[s] }],
+      ["B", "B", outcome.findings.site[s], { center: true, box: true }],
+      ["C", "C", outcome.findings.system[s], { center: true, box: true, color: BRAND.muted }],
+      ["D", "F", text, { box: true }],
+    ]);
+  put([
+    [
+      "A",
+      "F",
+      "System folder: objects of the platform itself (licences, LonWorks profiles, ...). They change with the version and do not count in the result; a lost user account does.",
+      { color: BRAND.muted },
+    ],
+  ]);
+
+  ws.pageSetup = { orientation: "portrait", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  ws.headerFooter = { oddFooter: `&L${(checklist.server || "").replace(/&/g, "&&")}&CEBO Upgrade Validator ${APP_VERSION}&RPage &P of &N` };
+}
+
+const spanWidth = (ws, from, to) => {
+  let width = 0;
+  for (let i = ws.getColumn(from).number; i <= ws.getColumn(to).number; i++) width += ws.getColumn(i).width;
+  return width * 0.95;
+};
 
 function addPointsSheet(wb, result, keep) {
   addTable(
@@ -177,116 +368,8 @@ export async function buildWorkbook(result, ExcelJS, opts = {}) {
   wb.creator = "EBO Upgrade Validator";
   wb.created = new Date();
 
+  addSummarySheet(wb, result, includeMatches);
   addChecklistSheets(wb, result);
-
-  // ---------------- Summary ----------------
-  const ws = wb.addWorksheet("Summary", { properties: { tabColor: { argb: BRAND.green } }, views: [{ showGridLines: false }] });
-  ws.columns = [
-    { width: 30 },
-    { width: 46 },
-    { width: 46 },
-    { width: 14 },
-    { width: 14 },
-    { width: 14 },
-    { width: 14 },
-    { width: 14 },
-    { width: 14 },
-  ];
-  ws.mergeCells("A1:I1");
-  ws.getCell("A1").value = "Upgrade Validation Report";
-  ws.getCell("A1").font = { size: 18, bold: true, color: { argb: BRAND.green } };
-  ws.mergeCells("A2:I2");
-  ws.getCell("A2").value = `Generated ${result.generated.replace("T", " ").slice(0, 19)} UTC by EBO Upgrade Validator`;
-  ws.getCell("A2").font = { italic: true, color: { argb: "FF666666" } };
-
-  const v = ws.getCell("A4");
-  ws.mergeCells("A4:C4");
-  const verdictText = {
-    PASS: "PASS - everything configured before the upgrade was found unchanged after it",
-    REVIEW: "REVIEW - no objects lost, but some values/bindings differ and need an engineer's review",
-    FAIL: "FAIL - objects, programs or bindings from before the upgrade are missing after it",
-  }[result.verdict];
-  v.value = verdictText;
-  v.font = { bold: true, size: 13, color: { argb: "FFFFFFFF" } };
-  v.fill = { type: "pattern", pattern: "solid", fgColor: { argb: VERDICT_FILL[result.verdict] } };
-  v.alignment = { vertical: "middle", wrapText: true };
-  ws.getRow(4).height = 36;
-
-  const meta = [
-    ["", "BEFORE upgrade", "AFTER upgrade"],
-    ["Backup file", result.old.fileName, result.new.fileName],
-    ["Product", result.old.product, result.new.product],
-    ["Version", result.old.revision, result.new.revision],
-    ["Server", result.old.serverPath || result.old.serverName, result.new.serverPath || result.new.serverName],
-    ["Server type", result.old.serverType, result.new.serverType],
-    ["Backup time", result.old.backupTime, result.new.backupTime],
-    ["Objects compared", result.totals.oldObjects, result.totals.newObjects],
-    ["Bindings", result.totals.bindingsOld, result.totals.bindingsNew],
-  ];
-  let r0 = 6;
-  meta.forEach((m, i) => {
-    const row = ws.getRow(r0 + i);
-    row.values = m;
-    row.getCell(1).font = { bold: true };
-    if (i === 0) {
-      row.getCell(2).fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND.before } };
-      row.getCell(3).fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND.after } };
-      row.getCell(2).font = row.getCell(3).font = { bold: true, color: { argb: "FFFFFFFF" } };
-    } else {
-      row.getCell(2).fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND.beforeTint } };
-      row.getCell(3).fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND.afterTint } };
-    }
-  });
-  r0 += meta.length + 1;
-
-  ws.getRow(r0).values = ["Findings by severity"];
-  ws.getRow(r0).font = { bold: true, size: 12 };
-  r0++;
-  const sevExplain = {
-    Critical: "Lost in the upgrade (object, program or binding missing)",
-    High: "Configuration value, program code or binding differs",
-    Medium: "Stored setpoint/value, description or type differs",
-    Low: "Minor / pre-existing / runtime state",
-    Info: "Expected change or new in the new version",
-    OK: "Identical",
-  };
-  for (const s of ["Critical", "High", "Medium", "Low", "Info", "OK"]) {
-    const row = ws.getRow(r0++);
-    row.values = [s, result.sevCounts[s], sevExplain[s]];
-    row.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: SEV_FILL[s] } };
-    row.getCell(1).font = { bold: true, color: SEV_FONT[s] ? { argb: SEV_FONT[s] } : undefined };
-    row.getCell(2).alignment = { horizontal: "left" };
-  }
-  r0++;
-  ws.getRow(r0).values = ["Results by category"];
-  ws.getRow(r0).font = { bold: true, size: 12 };
-  r0++;
-  const hdr = ws.getRow(r0++);
-  hdr.values = ["Category", "Objects before", "Objects after", "Matched", "Missing", "Added", "Props compared", "Prop issues", "Worst"];
-  hdr.font = { bold: true, color: { argb: "FFFFFFFF" } };
-  for (let i = 1; i <= 9; i++) hdr.getCell(i).fill = { type: "pattern", pattern: "solid", fgColor: { argb: BRAND.green } };
-  for (const c of result.categories) {
-    const row = ws.getRow(r0++);
-    row.values = [c.category, c.oldCount, c.newCount, c.matched, c.missing, c.added, c.propsCompared, c.propMismatches, c.worst];
-    row.getCell(9).fill = { type: "pattern", pattern: "solid", fgColor: { argb: SEV_FILL[c.worst] } };
-    if (c.missing) row.getCell(5).font = { bold: true, color: { argb: "FFC62828" } };
-    for (let i = 2; i <= 8; i++) row.getCell(i).alignment = { horizontal: "center" };
-  }
-  r0++;
-  const notes = [
-    "How to read this report:",
-    "- 'Issues' lists every finding that needs attention, worst first. Other sheets hold the full side-by-side comparison.",
-    "- Purple columns = BEFORE the upgrade, teal columns = AFTER. Differing values are shown in bold red.",
-    "- Variables (Value of AV/BV, program variables) hold live values; differences there are often runtime, not configuration.",
-    "- Objects on other servers cannot be checked from a single-server backup and are marked as external.",
-    `- System folder ${result.options.includeSystem ? "included (severities lowered one level - many system objects change by design)" : "excluded"}.`,
-  ];
-  for (const n of notes) {
-    ws.mergeCells(`A${r0}:I${r0}`);
-    ws.getCell(`A${r0}`).value = n;
-    ws.getCell(`A${r0}`).font = n.endsWith(":") ? { bold: true } : { color: { argb: "FF444444" } };
-    r0++;
-  }
 
   // ---------------- Issues ----------------
   const issues = issueRows(result);
@@ -477,7 +560,7 @@ export async function buildWorkbook(result, ExcelJS, opts = {}) {
   return new Uint8Array(buf);
 }
 
-/** Every finding that needs attention (Critical..Low), worst first, app folders before System. */
+/** Every finding that needs attention (Critical..Low): those of the site first, then the System folder; worst first. */
 export function issueRows(result) {
   const issues = [];
   const add = (section, rows, map) => {
@@ -530,7 +613,7 @@ export function issueRows(result) {
   }));
   const rank = { Critical: 0, High: 1, Medium: 2, Low: 3 };
   issues.sort(
-    (a, b) => rank[a.severity] - rank[b.severity] || (a.category === "System") - (b.category === "System") || a.path.localeCompare(b.path),
+    (a, b) => (a.category === "System") - (b.category === "System") || rank[a.severity] - rank[b.severity] || a.path.localeCompare(b.path),
   );
   return issues;
 }

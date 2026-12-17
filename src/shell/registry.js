@@ -21,5 +21,12 @@ export const TOOLS = [
   },
 ];
 
-export const DEFAULT_TOOL = TOOLS[0].id;
-export const findTool = (id) => TOOLS.find((t) => t.id === id) || null;
+/**
+ * Tools to show for a page address: `?tools=<id>[,<id>]` limits the suite (used by the desktop app).
+ * Unknown ids are ignored; without a known id every tool is shown.
+ */
+export function visibleTools(search) {
+  const ids = (new URLSearchParams(search).get("tools") || "").split(",");
+  const named = TOOLS.filter((t) => ids.includes(t.id));
+  return named.length ? named : TOOLS;
+}

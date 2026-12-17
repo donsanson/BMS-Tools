@@ -4,10 +4,10 @@
 //   #/tools/<id>       -> that tool
 import { html, render, qs } from "../core/dom.js";
 import { icon } from "../core/icons.js";
-import { TOOLS, DEFAULT_TOOL, findTool } from "./registry.js";
+import { APP_VERSION } from "../core/version.js";
+import { visibleTools } from "./registry.js";
 
-export const APP_VERSION = "2.5.0";
-
+const tools = visibleTools(location.search);
 const nav = document.getElementById("app-nav");
 const band = document.getElementById("tool-band");
 const main = document.getElementById("app-main");
@@ -15,16 +15,17 @@ let current = null; // { id, unmount }
 
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (!parts.length) return { view: "tool", id: DEFAULT_TOOL };
+  if (!parts.length) return { view: "tool", id: tools[0].id };
   if (parts[0] === "tools" && parts[1]) return { view: "tool", id: parts[1] };
   if (parts[0] === "tools") return { view: "directory" };
   return { view: "missing" };
 }
 
 function renderNav(route) {
+  if (tools.length === 1) return; // nothing to navigate to
   render(
     nav,
-    html`${TOOLS.map((t) => html`<a href="#/tools/${t.id}" ${route.view === "tool" && route.id === t.id ? html`aria-current="page"` : ""}>${t.name}</a>`)}
+    html`${tools.map((t) => html`<a href="#/tools/${t.id}" ${route.view === "tool" && route.id === t.id ? html`aria-current="page"` : ""}>${t.name}</a>`)}
       <a href="#/tools" ${route.view === "directory" ? html`aria-current="page"` : ""}>All tools</a>`,
   );
 }
@@ -55,7 +56,7 @@ async function route() {
           Engineering tools for Building Operation projects. Each tool runs in this browser tab: files are never uploaded.
         </p>
         <ul class="tool-list">
-          ${TOOLS.map(
+          ${tools.map(
             (t) =>
               html`<li>
                 <a href="#/tools/${t.id}"
@@ -69,7 +70,7 @@ async function route() {
     );
     return;
   }
-  const tool = r.view === "tool" ? findTool(r.id) : null;
+  const tool = r.view === "tool" ? tools.find((t) => t.id === r.id) : null;
   if (!tool) {
     document.title = "Page not found · BMS Tools";
     setBand("Page not found");

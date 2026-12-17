@@ -8,6 +8,7 @@ import { sevRank } from "../../core/util.js";
 import { openBackup } from "../../core/xbk.js";
 import { loadSnapshot } from "../../core/model.js";
 import { compareSnapshots } from "./compare.js";
+import { checkPair, placeFiles } from "./pair.js";
 import { buildWorkbook, reportFileName, issueRows } from "./report.js";
 import { CHECKLIST, ADDITIONAL, STATUS } from "./checklist.js";
 import { TABS } from "./tables.js";
@@ -29,7 +30,8 @@ function template() {
       <input type="file" accept=".xbk,.zip" class="visually-hidden" />
       <span class="uv-slot-tag uv-slot-tag-${side}">${title}</span>
       <span class="uv-slot-empty"
-        >${icon("upload")}<strong>Drop the ${hint} backup here</strong><small>or click to choose a <code>.xbk</code> file</small></span
+        >${icon("upload")}<strong>Drop the ${hint} backup here</strong
+        ><small>or click to choose a <code>.xbk</code> or <code>.xbk.zip</code> file</small></span
       >
       <div class="uv-slot-info" hidden></div>
     </label>`;
@@ -55,7 +57,14 @@ function template() {
             >
             <label class="check"
               ><input type="checkbox" id="uv-opt-vars" checked /><span
-                ><strong>Compare stored values</strong><small>Setpoints, AV/BV values, program variables and forced values.</small></span
+                ><strong>Compare stored values</strong
+                ><small>Setpoints, AV/BV values and program variables. Forced values are always compared.</small></span
+              ></label
+            >
+            <label class="check"
+              ><input type="checkbox" id="uv-opt-server" /><span
+                ><strong>Compare server settings</strong
+                ><small>Network, time zone and Enterprise Server path. Leave off while the upgraded server is not connected.</small></span
               ></label
             >
             <label class="check"
@@ -73,7 +82,7 @@ function template() {
       </div>
     </section>
 
-    <section class="panel uv-verdict" id="uv-verdict" hidden></section>
+    <section class="panel uv-verdict" id="uv-verdict" aria-labelledby="uv-verdict-h" hidden></section>
 
     <section class="panel uv-checklist" aria-labelledby="uv-cl-h">
       <div class="panel-head">
@@ -128,7 +137,7 @@ function template() {
 export function createView(root, shell) {
   render(root, template());
   const $ = (s) => qs(root, s);
-  const state = { old: null, new: null, result: null, tab: "issues", limit: PAGE, view: [], open: new Set() };
+  const state = { old: null, new: null, pair: null, result: null, tab: "issues", limit: PAGE, view: [], open: new Set() };
   const listeners = [];
   const on = (el, ev, fn) => {
     el.addEventListener(ev, fn);
@@ -143,7 +152,7 @@ export function createView(root, shell) {
   };
   const busy = (on_) => {
     $("#uv-progress").hidden = !on_;
-    $("#uv-run").disabled = on_ || !(state.old && state.new);
+    $("#uv-run").disabled = on_ || !(state.old && state.new) || !!state.pair?.refuse;
     $("#uv-run").setAttribute("aria-busy", String(on_));
     $("#uv-xlsx").disabled = on_ || !state.result;
   };
@@ -206,7 +215,7 @@ export function createView(root, shell) {
           <span class="uv-replace">Click or drop to replace</span>`,
       );
       slot.classList.add("is-loaded");
-      setStatus(state.old && state.new ? "Ready to validate." : "Choose the other backup.");
+      setStatus("Choose the other backup.");
     } catch (e) {
       slot.classList.add("is-error");
       render(
@@ -217,46 +226,55 @@ export function createView(root, shell) {
       );
       setStatus("");
     }
-    pairWarnings();
+    renderPair();
     busy(false);
   }
 
-  function pairWarnings() {
-    const w = [];
-    const a = state.old?.backup.info,
-      b = state.new?.backup.info;
-    if (a && b) {
-      if (a.serverName && b.serverName && a.serverName !== b.serverName)
-        w.push(`The server names differ (${a.serverName} and ${b.serverName}). Check that both backups are of the same server.`);
-      const v = (s) => String(s).split(".").map(Number);
-      const [x, y] = [v(a.revision), v(b.revision)];
-      for (let i = 0; i < Math.max(x.length, y.length); i++) {
-        if ((x[i] || 0) > (y[i] || 0)) {
-          w.push(
-            `The "before" backup (${a.revision}) is newer than the "after" backup (${b.revision}). Swap them if they were chosen the wrong way round.`,
-          );
-          break;
-        }
-        if ((x[i] || 0) < (y[i] || 0)) break;
+  // The desktop app (WebView2) hands over backups opened with it: { open: [{ name, url }] }.
+  const host = window.chrome?.webview;
+  if (host) {
+    on(host, "message", async ({ data }) => {
+      try {
+        const files = await Promise.all(
+          (data.open || []).map(async ({ name, url }) => {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`${name} is missing or in use`);
+            return new File([await res.blob()], name);
+          }),
+        );
+        for (const [side, file] of Object.entries(placeFiles(files, state))) await pick(side, file);
+      } catch (e) {
+        setStatus(`The backup could not be opened: ${e.message}`, true);
       }
-      if (a.backupTime && b.backupTime && a.backupTime > b.backupTime) w.push('The "before" backup was taken after the "after" backup.');
-      if (state.old.file.size === state.new.file.size && state.old.file.name === state.new.file.name)
-        w.push("The same file was chosen twice.");
-    }
+    });
+    host.postMessage("upgrade-validator-ready");
+  }
+
+  function renderPair() {
+    const p = (state.pair = state.old && state.new ? checkPair(state.old.backup.info, state.new.backup.info) : null);
+    const messages = p?.refuse ? [p.refuse] : (p?.warnings ?? []);
+    for (const side of ["old", "new"]) if (state[side]) qs(root, `.uv-slot[data-side="${side}"]`).classList.toggle("is-error", !!p?.refuse);
+    if (p) setStatus(p.refuse ? "Choose another backup." : "Ready to validate.");
     const el = $("#uv-warnings");
-    el.hidden = !w.length;
+    el.hidden = !messages.length;
+    el.classList.toggle("error", !!p?.refuse);
     render(
       el,
-      w.length
+      messages.length
         ? html`${icon("alert")}
             <ul>
-              ${w.map((x) => html`<li>${x}</li>`)}
+              ${messages.map((x) => html`<li>${x}</li>`)}
             </ul>`
         : "",
     );
   }
 
   // ---------------- run ----------------
+  const options = () => ({
+    includeSystem: $("#uv-opt-system").checked,
+    includeVariables: $("#uv-opt-vars").checked,
+    includeServer: $("#uv-opt-server").checked,
+  });
   on($("#uv-run"), "click", async () => {
     busy(true);
     clearResult();
@@ -264,12 +282,7 @@ export function createView(root, shell) {
       const t0 = performance.now();
       const so = await loadSnapshot(state.old.backup, setStatus);
       const sn = await loadSnapshot(state.new.backup, setStatus);
-      state.result = await compareSnapshots(
-        so,
-        sn,
-        { includeSystem: $("#uv-opt-system").checked, includeVariables: $("#uv-opt-vars").checked },
-        setStatus,
-      );
+      state.result = await compareSnapshots(so, sn, options(), setStatus);
       state.result.issues = issueRows(state.result);
       setStatus(`Validated in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
       renderResult();
@@ -280,6 +293,14 @@ export function createView(root, shell) {
     busy(false);
   });
 
+  // The result on screen belongs to the options it was made with.
+  for (const id of ["system", "vars", "server"])
+    on($(`#uv-opt-${id}`), "change", () => {
+      if (!state.result) return;
+      const same = Object.entries(options()).every(([k, v]) => state.result.options[k] === v);
+      setStatus(same ? "" : "Options changed: validate again to update the result.");
+    });
+
   on($("#uv-xlsx"), "click", async () => {
     if (!state.result) return;
     busy(true);
@@ -288,7 +309,7 @@ export function createView(root, shell) {
       const bytes = await buildWorkbook(state.result, await getExcelJS(), { includeMatches: $("#uv-opt-matches").checked });
       const name = reportFileName(state.result);
       download(bytes, name, XLSX);
-      setStatus(`Saved ${name}.`);
+      setStatus(`Report created: ${name}.`);
     } catch (e) {
       console.error(e);
       setStatus(`The Excel report could not be built: ${e.message}`, true);
@@ -308,42 +329,56 @@ export function createView(root, shell) {
 
   function renderResult() {
     const r = state.result;
-    const cl = r.checklist.summary;
-    const vText = {
-      PASS: "Everything configured before the upgrade was found unchanged after it.",
-      REVIEW: "Nothing was lost, but some values or bindings differ. Review the open check list items before signing off.",
-      FAIL: "Objects, programs or bindings from before the upgrade are missing after it.",
-    }[r.verdict];
-    const t = r.totals;
-    const appMissing = r.objects.filter((o) => o.status === "Missing in new" && o.category !== "System").length;
-    const appBindLost = r.bindings.filter((b) => b.status === "Missing in new" && b.category !== "System").length;
-    const fig = (v, l, tone = "") =>
-      html`<div class="uv-fig ${tone}">
-        <dt>${l}</dt>
-        <dd>${v}</dd>
-      </div>`;
+    const { outcome } = r;
     const el = $("#uv-verdict");
     el.hidden = false;
     el.className = `panel uv-verdict uv-verdict-${r.verdict}`;
     render(
       el,
       html` <div class="uv-verdict-main">
-          <span class="uv-verdict-word">${r.verdict}</span>
-          <div>
-            <p class="uv-verdict-text">${vText}</p>
-            <p class="muted">
-              ${r.new.serverName || r.old.serverName} · ${r.old.product.replace(/ \(.*\)/, "")} ${r.old.revision} →
-              ${r.new.product.replace(/ \(.*\)/, "")} ${r.new.revision}
-            </p>
-          </div>
+          <h2 class="uv-verdict-word" id="uv-verdict-h">${outcome.title}</h2>
+          <p class="uv-verdict-text">${outcome.text}</p>
+          <p class="muted">
+            ${r.new.serverName || r.old.serverName} · ${r.old.product.replace(/ \(.*\)/, "")} ${r.old.revision} →
+            ${r.new.product.replace(/ \(.*\)/, "")} ${r.new.revision}
+          </p>
+          ${
+            outcome.notCompared.length
+              ? html`<div class="uv-not-compared">
+                  <p>Not compared (option off):</p>
+                  <ul>
+                    ${outcome.notCompared.map((n) => html`<li>${n}</li>`)}
+                  </ul>
+                </div>`
+              : ""
+          }
         </div>
-        <dl class="uv-figs">
-          ${fig(`${fmtInt(t.oldObjects)} → ${fmtInt(t.newObjects)}`, "Objects before → after")}
-          ${fig(appMissing, "Application objects missing", appMissing ? "bad" : "good")}
-          ${fig(appBindLost, "Application bindings lost", appBindLost ? "bad" : "good")}
-          ${fig(`${t.programs - t.programsDiffer}/${t.programs}`, "Programs & graphics identical", t.programsDiffer ? "bad" : "good")}
-          ${fig(`${cl.OK} OK · ${cl.NOK} NOK`, "Check list", cl.NOK ? "warn" : "good")}
-        </dl>`,
+        <table class="uv-there">
+          <caption>
+            Is everything still there?
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Kind</th>
+              <th scope="col">Before</th>
+              <th scope="col">After</th>
+              <th scope="col">Missing</th>
+              <th scope="col">Added</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${outcome.availability.map(
+              (a) =>
+                html`<tr class="${a.missing ? "is-missing" : ""}">
+                  <th scope="row">${a.label}</th>
+                  <td>${fmtInt(a.before)}</td>
+                  <td>${fmtInt(a.after)}</td>
+                  <td>${fmtInt(a.missing)}</td>
+                  <td>${fmtInt(a.added)}</td>
+                </tr>`,
+            )}
+          </tbody>
+        </table>`,
     );
     shell.setBand(null, [html`${icon("shield")} Runs locally`, html`${r.new.serverName || r.old.serverName}`]);
     renderChecklist();
@@ -398,6 +433,7 @@ export function createView(root, shell) {
           <td class="uv-cl-status">${stamp(it.status)}</td>
           <td class="uv-cl-remark">
             ${it.remark || html`<span class="muted">Not evaluated yet</span>`}
+            ${it.status === STATUS.NOK && it.action ? html`<p class="uv-cl-action"><b>What to do:</b> ${it.action}</p>` : ""}
             ${hasDetail ? html`<button class="uv-cl-more" data-toggle="${it.no}" aria-expanded="${open}">${icon("chevron")}${open ? "Hide evidence" : "Show evidence"}</button>` : ""}
             ${
               hasDetail && open

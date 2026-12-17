@@ -1,12 +1,18 @@
 // Compares two snapshots (before / after upgrade) and produces report rows.
 
 import { worst, downgrade, sevRank, diffLines, bytesEqual, decodeText, looksLikeText } from "../../core/util.js";
-import { buildChecklist } from "./checklist.js";
+import { BackupError } from "../../core/xbk.js";
+import { buildChecklist, isAccount } from "./checklist.js";
+import { checkPair } from "./pair.js";
 import { buildPointSummary } from "./points.js";
+import { buildOutcome } from "./outcome.js";
 
 export const DEFAULT_OPTIONS = {
   includeSystem: true, // compare the /System folder (expected to change across versions)
   includeVariables: true, // compare stored values of variables (setpoints, AV/BV values, ...)
+  // Compare the settings of the server object (network, path in the Enterprise Server, ...). Off by
+  // default: an upgraded server that is not connected yet differs there from the live one.
+  includeServer: false,
 };
 
 // Properties that legitimately change on every save/upgrade.
@@ -43,7 +49,22 @@ const VOLATILE = new Set([
 const HARDWARE_IDENTITY =
   /^(HWPlatform|HWVersion|MACAddress|NeuronId\d*|OS|PartNumber|ProductID|SerialNumber|TargetArchitecture|TargetOSName|FullPath|BootloaderVersion|FirmwareVersion|CpuType|ModelName)$/;
 
-const UDT_BASES = ["script.Program", "menta.Program", "tgml.TGML"];
+// Switches: the value that takes the object out of service, and what that is called.
+// Compared even when stored values are left out, like forced values.
+const SWITCHES = {
+  Enabled: ["n:0", "Switched off in new", "Switched off after the upgrade"],
+  DisabledByConfiguration: ["n:1", "Switched off in new", "Disabled after the upgrade"],
+  OverrideState: ["n:1", "Overridden in new", "Output overridden after the upgrade"],
+};
+
+const TIME_SETTINGS = "/System/Time Settings";
+const UPDATE_SETTINGS = [
+  ["transferRate", "transfer rate"],
+  ["deltaFilter", "delta filter"],
+  ["retransmit", "retransmit"],
+];
+
+const UDT_BASES = ["script.Program", "script.Function", "menta.Program", "tgml.TGML"];
 
 function udtBase(o) {
   return UDT_BASES.find((b) => o.base === b || o.ancestors.has(b)) || null;
@@ -51,6 +72,7 @@ function udtBase(o) {
 
 function typeRelation(a, b) {
   if (a.type === b.type || a.type.toLowerCase() === b.type.toLowerCase()) return "same";
+  if (a.type.startsWith("modbus.folder.") && b.type === "system.base.Folder") return "folder";
   const ua = udtBase(a),
     ub = udtBase(b);
   const isUdt = (t) => t.startsWith("private.") || t.startsWith("udt.");
@@ -68,11 +90,14 @@ function friendlyType(o) {
  */
 export async function compareSnapshots(oldS, newS, options = {}, onProgress = () => {}) {
   const opt = { ...DEFAULT_OPTIONS, ...options };
+  const pair = checkPair(oldS.info, newS.info);
+  if (pair.refuse) throw new BackupError(pair.refuse);
   const tick = async (m) => {
     onProgress(m);
     await new Promise((r) => setTimeout(r, 0));
   };
-  const inScope = (o) => opt.includeSystem || o.category !== "System";
+  // The time zone is a server setting that is stored in the System folder.
+  const inScope = (o) => opt.includeSystem || o.category !== "System" || (opt.includeServer && o.path.startsWith(TIME_SETTINGS));
   const sysAdj = (o, sev) => (o.category === "System" ? downgrade(sev) : sev);
 
   const real = (s) => [...s.objects.values()].filter((o) => !o.placeholder && inScope(o));
@@ -145,6 +170,8 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
       notes.push(`Type ${o.type} -> ${n.type}`);
     } else if (rel === "migrated") {
       notes.push("Private type re-hosted as a shared UDT by the upgrade (expected)");
+    } else if (rel === "folder") {
+      notes.push("Modbus folder turned into a plain folder by the upgrade (expected)");
     }
     if ((o.descr || "") !== (n.descr || "")) {
       status = status === "Match" ? "Description changed" : status;
@@ -168,7 +195,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
     objSeverity.set(n.path, sev);
   }
   for (const o of missing) {
-    const sev = sysAdj(o, "Critical");
+    const sev = isAccount({ path: o.path, oldType: o.type }) ? "Critical" : sysAdj(o, "Critical");
     objectRows.push({
       category: o.category,
       path: o.path,
@@ -216,6 +243,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
   const propertyRows = [];
   const propSevByObj = new Map();
   for (const { o, n } of pairs) {
+    if (o.category === "Server" && !opt.includeServer) continue;
     const names = new Set([...oldS.propNames(o), ...newS.propNames(n)]);
     const rowsFor = [];
     // Description is a property too as far as the engineer is concerned.
@@ -230,7 +258,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
       const a = oldS.effective(o, name),
         b = newS.effective(n, name);
       const cls = a.defined ? a.cls : b.cls;
-      if (!opt.includeVariables && cls === 6 && !name.endsWith("[Forced]")) continue;
+      if (!opt.includeVariables && cls === 6 && !name.endsWith("[Forced]") && !SWITCHES[name]) continue;
       rowsFor.push({ name, label: a.label || b.label || name, cls, a, b });
     }
     let objSev = "OK";
@@ -260,6 +288,10 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
           status = "Missing in new";
           sev = "Info";
           note = "Hardware identity property not present in the new version/platform";
+        } else if (a.key === "null" || a.key === "s:") {
+          status = "Missing in new";
+          sev = "Info";
+          note = "Had no value before the upgrade; property no longer exists";
         } else {
           status = "Missing in new";
           sev = cls === 6 ? "Medium" : "High";
@@ -291,6 +323,9 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
         } else if (o.category === "Server" && HARDWARE_IDENTITY.test(name)) {
           sev = "Info";
           note = "Reported by the physical controller - differs when the new backup is from database mode or new hardware";
+        } else if (b.key === SWITCHES[name]?.[0] && !bound) {
+          [, status, note] = SWITCHES[name];
+          sev = "High";
         } else if (cls !== 6 && (a.key === "null" || a.key === "s:") && a.source !== "object") {
           sev = "Info";
           note = "Not set before the upgrade; filled in by the new version";
@@ -300,6 +335,9 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
         } else if (cls === 6 && oldUnset) {
           sev = "Info";
           note = "No value was stored before the upgrade";
+        } else if (cls === 6 && o.category === "BACnet" && /^(Value|RelinquishDefault)$/.test(name)) {
+          sev = "Medium";
+          note = "Stored BACnet value differs - check it if it was entered by hand";
         } else if (cls === 6) {
           // Stored values of variables: setpoints on value objects matter,
           // program/IO runtime states are expected to move.
@@ -402,9 +440,23 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
       sev = worst(sev, "Low");
       note = (note ? note + "; " : "") + "Source unresolved before and after (pre-existing)";
     }
-    if (nl.some((b) => b.disabled) && !ol.some((b) => b.disabled) && ol.length) {
-      sev = worst(sev, "Medium");
+    const off = (l) => l.filter((b) => b.disabled).length;
+    if (ol.length && off(nl) > off(ol)) {
+      sev = worst(sev, "High");
       note = (note ? note + "; " : "") + "Binding disabled after the upgrade";
+      if (status === "Match") status = "Disabled in new";
+    } else if (off(nl) && off(ol)) {
+      sev = worst(sev, "Info");
+      note = (note ? note + "; " : "") + "Binding disabled before and after";
+    }
+    const update = (l, field) => [...new Set(l.map((b) => b[field] ?? 0))].sort().join(", ");
+    const changed = UPDATE_SETTINGS.filter(([field]) => ol.length && nl.length && update(ol, field) !== update(nl, field));
+    if (changed.length) {
+      sev = worst(sev, "Medium");
+      note =
+        (note ? note + "; " : "") +
+        `Update settings changed: ${changed.map(([field, label]) => `${label} ${update(ol, field)} → ${update(nl, field)}`).join(", ")}`;
+      if (status === "Match") status = "Update settings changed";
     }
     if (sysB) sev = downgrade(sev);
     bindingRows.push({
@@ -668,8 +720,6 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
   const all = [...objectRows, ...propertyRows, ...bindingRows, ...programRows, ...referenceRows];
   const sevCounts = Object.fromEntries(["Critical", "High", "Medium", "Low", "Info", "OK"].map((s) => [s, 0]));
   for (const r of all) sevCounts[r.severity]++;
-  const appIssues = all.filter((r) => r.category !== "System" && sevRank(r.severity) <= sevRank("High")).length;
-  const verdict = sevCounts.Critical > 0 ? "FAIL" : appIssues > 0 ? "REVIEW" : "PASS";
 
   const catOrder = [
     "Server",
@@ -697,7 +747,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
     options: opt,
     old: oldS.info,
     new: newS.info,
-    verdict,
+    pair: { warnings: pair.warnings },
     sevCounts,
     categories,
     totals: {
@@ -727,5 +777,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
   };
   result.points = buildPointSummary(result, pairs, missing, added);
   result.checklist = buildChecklist(result);
+  result.outcome = buildOutcome(result, pair.differentServers);
+  result.verdict = result.outcome.verdict;
   return result;
 }

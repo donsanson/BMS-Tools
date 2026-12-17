@@ -38,7 +38,8 @@ export function classify(path, type, ancestors) {
   if (path === "/System" || path.startsWith("/System/")) return "System";
   if (type.startsWith("io.point.") || has("io.point.IOPoint")) return "IO Points";
   if (type.startsWith("io.")) return "IO Modules";
-  if (has("script.Program") || [...ancestors, type].some((a) => a.startsWith("bacnet.b3.script."))) return "Script Programs";
+  if (has("script.Program") || has("script.Function") || [...ancestors, type].some((a) => a.startsWith("bacnet.b3.script.")))
+    return "Script Programs";
   if (has("menta.Program")) return "Function Block Programs";
   if (has("tgml.TGML")) return "Graphics";
   if (type.startsWith("server.point.")) return "Values";
@@ -342,9 +343,9 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
   const bindings = [];
   for (const r of rows(
     db,
-    "select SubjectId, SubjectPropertyId, TargetId, TargetProperty, Disabled, ValidState, InvalidCode, TransferRate from BindingEntry",
+    "select SubjectId, SubjectPropertyId, TargetId, TargetProperty, Disabled, ValidState, InvalidCode, TransferRate, DeltaFilter, Retransmit from BindingEntry",
   )) {
-    const [sid, spid, tid, tprop, disabled, valid, invalid, rate] = r;
+    const [sid, spid, tid, tprop, disabled, valid, invalid, rate, delta, retransmit] = r;
     if (!byId.has(sid)) continue;
     const target = resolvePath(tid);
     const external = target.startsWith("[");
@@ -362,6 +363,8 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
       validState: valid,
       invalidCode: invalid,
       transferRate: rate,
+      deltaFilter: delta,
+      retransmit,
     });
   }
 

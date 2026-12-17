@@ -2,6 +2,67 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.8.1] - 2026-12-17
+
+### Changed
+
+- "Users and groups" counts only users and groups. Before, it also counted the folders, profiles and permissions behind each login, so permissions that EBO adds itself looked like added users. A lost permission or user setting still makes item A5 NOK and gets its own line, "Permissions and user settings".
+
+## [2.8.0] - 2026-12-17
+
+### Added
+
+- **Upgrade Validator, result in plain words**: "ALL AVAILABLE, NO OPEN ITEMS", "ALL AVAILABLE, n ITEMS TO CHECK" or "ITEMS MISSING", with a table that counts every kind of object before, after, missing and added. Shown on the screen, in the report and by the command line.
+- **The report starts with a one-page Summary**: result, what is still there, what to do for each open item, what was not checked, and the basis of the report (tool version, options, SHA-256 of both backup files). The check list and all detail sheets follow.
+- Check list item A5 "User accounts and groups are still there"; the safety net is now A6 and also covers Medium findings.
+- A binding whose transfer rate, delta filter or retransmit changed makes item 18 NOK.
+
+### Changed
+
+- PASS is only given when no check list item is NOK.
+- A trend log, program or alarm switched off, or an output overridden, after the upgrade makes items 12, 8, 7 or 5 NOK. Changed stored BACnet values make A2 NOK.
+- Item A3 names the changed setpoints. Options that were off are named in the result.
+- Findings of the platform's System folder are counted and listed apart from those of the site.
+
+### Fixed
+
+- The time zone was called identical when the System folder was left out and it had not been compared.
+
+## [2.7.0] - 2026-12-17
+
+### Added
+
+- **Upgrade Validator, option "Compare server settings"** (command line `--server-settings`), off by default: network settings and the Enterprise Server path differ by design while the upgraded server is not connected. When it is off, check list item 1 is N/A and the result says the settings were not compared.
+- The code of script functions is compared (check list item 8).
+
+### Changed
+
+- A Modbus device that became another type (serial to TCP) makes items 13 and 14 NOK; an IO point forced after the upgrade makes item 5 NOK; objects that moved or changed type always reach the check list (A5).
+- Item 18 names references to objects that do not exist. Modbus items with nothing to compare are N/A instead of OK.
+
+### Fixed
+
+- A server property without a value that no longer exists was graded High, and a Modbus folder converted by the upgrade Medium.
+
+## [2.6.0] - 2026-12-17
+
+### Added
+
+- **Upgrade Validator, additional check A5 "Other differences"**: any Critical or High finding that no check list item reports makes A5 NOK, so nothing serious stays only in the detail tabs.
+- **Pairing checks in the result**: the same backup chosen twice is refused, even under another file name. Different servers, the wrong way round, the same version and two SBO or two EBO backups give a warning on the screen, in the Excel report and in the command line.
+- Command line exit code 2 when nothing was validated.
+- A `.zip` that holds one `.xbk` (a folder downloaded as zip) opens directly in the Upgrade Validator.
+- For the Windows app: `?tools=<id>` limits the suite to the named tools, and backups opened with the app are handed to the Upgrade Validator.
+
+### Changed
+
+- A binding re-pointed to another source or disabled after the upgrade makes check list item 18 NOK and is named there, whatever kind of binding it is. A disabled binding is now graded High (was Medium).
+- Backups of different servers can no longer give PASS.
+
+### Fixed
+
+- Command line: an unreadable backup ended with exit code 1, the code for FAIL; it now ends with 2.
+
 ## [2.5.0] - 2026-12-09
 
 ### Added

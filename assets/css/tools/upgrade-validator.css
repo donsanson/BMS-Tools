@@ -140,8 +140,8 @@
 }
 .uv-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(14rem, 1fr));
-  gap: var(--s-2) var(--s-6);
+  grid-template-columns: repeat(2, minmax(14rem, 1fr));
+  gap: var(--s-4) var(--s-6);
   flex: 1 1 40rem;
 }
 .uv-actions {
@@ -160,29 +160,26 @@
   font-weight: 600;
 }
 
-/* ---------- verdict ---------- */
+/* ---------- result ---------- */
 .uv-verdict {
   display: grid;
-  grid-template-columns: minmax(18rem, 1fr) auto;
-  gap: var(--s-5);
-  align-items: center;
+  grid-template-columns: minmax(18rem, 1fr) minmax(20rem, 30rem);
+  gap: var(--s-6);
+  align-items: start;
   padding: var(--s-5);
-  border-width: 1px 1px 1px 1px;
 }
 .uv-verdict-main {
-  display: flex;
-  gap: var(--s-5);
-  align-items: center;
+  display: grid;
+  justify-items: start;
+  gap: var(--s-3);
 }
 .uv-verdict-word {
-  display: inline-grid;
-  place-items: center;
-  min-width: 7.5rem;
+  margin: 0;
   padding: var(--s-2) var(--s-4);
   border-radius: var(--radius);
   font-size: var(--text-xl);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  text-wrap: balance;
   color: #fff;
 }
 .uv-verdict-PASS .uv-verdict-word {
@@ -207,36 +204,45 @@
   font-weight: 600;
   max-width: 60ch;
 }
-.uv-figs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  margin: 0;
+.uv-not-compared {
+  font-size: var(--text-sm);
+  color: var(--ink-700);
 }
-.uv-fig {
-  min-width: 8.5rem;
-  padding: var(--s-2) var(--s-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-sunken);
+.uv-not-compared ul {
+  margin: var(--s-1) 0 0;
+  padding-left: 1.1rem;
 }
-.uv-fig dt {
-  font-size: var(--text-xs);
+.uv-there {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.uv-there caption {
+  padding-bottom: var(--s-2);
+  text-align: left;
+  font-size: var(--text-base, 1rem);
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.uv-there th,
+.uv-there td {
+  padding: var(--s-1) var(--s-2);
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.uv-there th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.uv-there thead th {
   color: var(--ink-500);
-}
-.uv-fig dd {
-  margin: 0;
-  font-size: var(--text-lg);
   font-weight: 600;
 }
-.uv-fig.good dd {
-  color: var(--ok-fg);
-}
-.uv-fig.bad dd {
+.uv-there .is-missing > * {
+  background: var(--nok-bg);
   color: var(--nok-fg);
-}
-.uv-fig.warn dd {
-  color: var(--site-fg);
+  font-weight: 700;
 }
 
 /* ---------- check list (signature) ---------- */
@@ -324,6 +330,10 @@ table.uv-cl {
 .uv-cl-remark {
   color: var(--ink-700);
 }
+.uv-cl-action {
+  margin: var(--s-2) 0 0;
+  color: var(--ink-900);
+}
 .uv-cl-row.is-open td {
   background: var(--surface-sunken);
 }
@@ -387,7 +397,7 @@ table.uv-cl {
     grid-template-columns: 1fr;
   }
   .uv-verdict {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 760px) {
@@ -399,14 +409,6 @@ table.uv-cl {
   }
   .uv-cl thead th {
     position: static;
-  }
-  .uv-figs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .uv-verdict-main {
-    flex-direction: column;
-    align-items: flex-start;
   }
   .uv-slot-arrow {
     transform: rotate(90deg);

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Command line: node scripts/cli.mjs <before.xbk> <after.xbk> [report.xlsx] [--no-system] [--no-variables] [--issues-only]
+// Command line: node scripts/cli.mjs <before.xbk> <after.xbk> [report.xlsx] [--no-system] [--no-variables] [--server-settings] [--issues-only]
+// Exit code: 0 PASS or REVIEW, 1 FAIL, 2 nothing validated (wrong arguments, unreadable backup, same backup twice).
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { nodeEnv } from "./node-env.mjs";
@@ -12,9 +13,17 @@ const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--")));
 const files = args.filter((a) => !a.startsWith("--"));
 if (files.length < 2 || flags.has("--help")) {
-  console.log("Usage: node scripts/cli.mjs <before.xbk> <after.xbk> [report.xlsx] [--no-system] [--no-variables] [--issues-only]");
+  console.log(
+    "Usage: node scripts/cli.mjs <before.xbk> <after.xbk> [report.xlsx] [--no-system] [--no-variables] [--server-settings] [--issues-only]",
+  );
   process.exit(files.length < 2 ? 2 : 0);
 }
+
+// Without this an error would end with exit code 1, the code for FAIL.
+process.on("uncaughtException", (e) => {
+  console.error(`Not validated: ${e.message}`);
+  process.exit(2);
+});
 
 const env = await nodeEnv();
 const snaps = [],
@@ -31,14 +40,17 @@ const result = await compareSnapshots(
   {
     includeSystem: !flags.has("--no-system"),
     includeVariables: !flags.has("--no-variables"),
+    includeServer: flags.has("--server-settings"),
   },
   (m) => console.log(m),
 );
 backups.forEach((b) => b.close());
+for (const w of result.pair.warnings) console.error(`Warning: ${w}`);
 const out = resolve(files[2] || reportFileName(result));
 writeFileSync(out, await buildWorkbook(result, env.ExcelJS, { includeMatches: !flags.has("--issues-only") }));
 
-console.log(`\nVerdict: ${result.verdict}`);
+console.log(`\nResult: ${result.outcome.title} (${result.verdict})\n${result.outcome.text}`);
+for (const n of result.outcome.notCompared) console.log(`Not compared: ${n}`);
 console.log(
   Object.entries(result.sevCounts)
     .map(([k, v]) => `${k}: ${v}`)
