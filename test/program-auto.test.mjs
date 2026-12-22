@@ -547,7 +547,7 @@ test("a division by zero is a finding with its case", () => {
   const f = findingsFor(p).find((x) => /division by zero/.test(x.text));
   assert.equal(f.level, "Fail");
   assert.equal(typeof f.case, "number");
-  assert.match(f.text, /^Program error: OUT has no value/);
+  assert.match(f.text, /^Program error: .*: OUT has no defined value\. Guard this in the program\.$/);
 });
 
 test("& between numbers is a finding", () => {
@@ -1274,7 +1274,7 @@ test("an error of the program's own logic is a Fail finding with the case and th
   const p = scriptProgram("Numeric Input A\nNumeric Output OUT\nOUT = 10 / A");
   const f = findingsOf(p, explore(p)).find((x) => x.level === "Fail");
   assert.ok(f, "a Fail finding");
-  assert.match(f.text, /^Program error: OUT has no value: line 3: division by zero\.$/);
+  assert.match(f.text, /^Program error: line 3: division by zero: OUT has no defined value\. Guard this in the program\.$/);
   assert.ok(Number.isInteger(f.case) && Number.isFinite(f.time));
   const list = scriptProgram("Numeric Input A\nNumeric Output OUT\nNumeric V[3]\nOUT = V[A]");
   assert.ok(findingsOf(list, explore(list)).some((x) => x.level === "Fail" && /outside 1 to 3/.test(x.text)));
@@ -1697,4 +1697,54 @@ test("plain words: a block with memory or time inside another is said short", ()
     }),
     "V, taken the moment A changes or the moment B is On and kept until the next time",
   );
+});
+
+// ---------------- simulator gaps found by the review (S2FB and a fresh reviewer) ----------------
+const runFor = (p, cycles, force) => {
+  const sim = createSimulator(p, { fresh: true });
+  if (force) sim.force(force);
+  sim.run(cycles);
+  return sim;
+};
+
+test("a Public the script writes keeps the script's value from cycle to cycle; a forced value holds", () => {
+  const p = () => scriptProgram("Numeric Public C\nNumeric Output Y\nC = C + 1\nY = C", { saved: { C: 0 } });
+  assert.equal(runFor(p(), 4).read("Y").value, 5); // run(4): the cycles at 0, 1, 2, 3 and 4 s
+  assert.equal(runFor(p(), 3, { C: 10 }).read("Y").value, 11);
+  // a first-start flag runs its block once
+  const flag = scriptProgram("Numeric Public F\nNumeric Output N\nIf F = 0 Then\nN = N + 1\nF = 1\nEndif", { saved: { F: 0 } });
+  assert.equal(runFor(flag, 5).read("N").value, 1);
+});
+
+test("a Boolean variable or output holds 1 for any value that is not 0; a Numeric output on a digital point keeps its number", () => {
+  assert.equal(runFor(scriptProgram("Boolean Output Y\nY = 5"), 1).read("Y").value, 1);
+  const b = scriptProgram("Boolean B\nNumeric Output Y\nB = 5\nIf B = On Then\nY = 1\nElse\nY = 2\nEndif");
+  assert.equal(runFor(b, 1).read("Y").value, 1);
+  assert.equal(runFor(scriptProgram("Numeric Output Y\nY = 100", { digital: ["Y"] }), 1).read("Y").value, 100);
+  assert.equal(runFor(scriptProgram("Numeric Output Y\nY = -3"), 1).read("Y").value, -3);
+});
+
+test("a function does not write back into an Input of the caller", () => {
+  const functions = new Map([["bump", "Arg 1 V\nV = V + 1\nReturn (V)"]]);
+  const p = scriptProgram("Numeric Input A\nNumeric Output Y, Z\nFunction Bump\nY = Bump(A)\nZ = A", { saved: { A: 4 }, functions });
+  const sim = runFor(p, 1);
+  assert.equal(sim.read("Y").value, 5);
+  assert.equal(sim.read("Z").value, 4);
+});
+
+test("an Else If after the Else is refused with its line", () => {
+  assert.throws(
+    () => parseScript("Numeric Output Y\nIf 1 Then\nY = 1\nElse\nY = 2\nElse If 2 Then\nY = 3\nEndif"),
+    /Line 6.*Else If after Else/,
+  );
+  assert.throws(() => parseScript("Numeric Output Y\nIf 1 Then\nY = 1\nElse\nY = 2\nElse\nY = 3\nEndif"), /Line 6.*Else after Else/);
+});
+
+test("MOD of whole numbers from 0 up is calculated; a negative or non-whole one has no certain value (the controller's rule is not known)", () => {
+  const mod = (a) => runFor(scriptProgram("Numeric Input A\nNumeric Output Y\nY = A mod 3", { saved: { A: a } }), 1).read("Y");
+  assert.equal(mod(7).value, 1);
+  assert.equal(mod(0).value, 0);
+  assert.match(mod(-7).reason, /MOD of -7 by 3: the controller's rule for a negative or non-whole number is not known/);
+  assert.match(mod(7.5).reason, /not known/);
+  assert.match(mod(7.5).reason, /^(?!.*division by zero)/);
 });

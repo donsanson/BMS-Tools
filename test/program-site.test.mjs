@@ -31,13 +31,27 @@ for (const [site, files] of Object.entries(sites))
         if (p.kind === "Script") {
           total.scripts++;
           if (p.isFunction) continue;
-          const sim = createSimulator(p);
-          sim.run(10);
+          // A backup holds no values of a script's own, only those of the points it is bound to, saved
+          // at other moments (an input point often holds a default 0). So script outputs are counted,
+          // not asserted: settled values (runs from the saved state and from zero, one cycle apart,
+          // agree) that equal or differ from the point. Script logic is proven against the S2FB
+          // converter's diagrams instead (context/tools/program-tester.md, "How sure").
+          const run = (fresh, seconds) => {
+            const s = createSimulator(p, { fresh });
+            s.run(seconds);
+            return s;
+          };
+          const [sim, later, fromZero] = [run(false, 120), run(false, 121), run(true, 120)];
+          const near = (a, b) => Math.abs(a - b) <= Math.max(1e-3, Math.abs(b) * 1e-4);
           for (const o of p.outputs) {
-            const r = sim.read(o.name);
+            const [r, r2, r0] = [sim, later, fromZero].map((s) => s.read(o.name));
             if (r.reason) total.refused[r.reason] = (total.refused[r.reason] || 0) + 1;
-            else if (r.unproven.length || o.saved === null || o.forced !== null) total.notSaved++;
-            else (total.scriptOutputs ??= []).push([o.name, r.value, o.saved]);
+            // Goto / TS timing is not proven per cycle, but a value settled under constant inputs does not depend on it.
+            else if (o.saved === null || o.forced !== null) total.notSaved++;
+            else if (r2.reason || r0.reason || !near(r.value, r2.value) || !near(r.value, r0.value))
+              total.scriptHistory = (total.scriptHistory || 0) + 1;
+            else if (near(r.value, o.saved)) total.scriptEqual = (total.scriptEqual || 0) + 1;
+            else total.scriptDifferent = (total.scriptDifferent || 0) + 1;
           }
           continue;
         }

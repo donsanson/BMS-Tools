@@ -1,0 +1,11 @@
+Numeric Input A, B
+Numeric Output Q
+If A Then
+  If B Then
+    Q = 3
+  Else
+    Q = 2
+  Endif
+Else
+  Q = 1
+Endif

@@ -38,7 +38,14 @@ const OPERATORS = {
   "-": (a, b) => a - b,
   "*": (a, b) => a * b,
   "/": (a, b) => a / nonZero(b),
-  mod: (a, b) => a % nonZero(b),
+  mod: (a, b) => {
+    nonZero(b);
+    // Whole numbers from 0 up give the same remainder under every rule; for others the
+    // controller's rule is not known (a sign and fractions differ between sources).
+    if (a < 0 || b < 0 || !Number.isInteger(a) || !Number.isInteger(b))
+      throw new Error(`MOD of ${a} by ${b}: the controller's rule for a negative or non-whole number is not known`);
+    return a % b;
+  },
   "^": (a, b) => a ** b,
   "=": (a, b) => Number(a === b),
   "<>": (a, b) => Number(a !== b),
@@ -90,6 +97,11 @@ export function createScriptSimulator(program, { start = new Date(), probe, fres
   const outputs = script.declared.filter((d) => d.role === "outputs");
   const forced = new Map();
   const values = new Map();
+  // Boolean variables and outputs hold 1 for any value that is not 0 (a Numeric one keeps its number,
+  // also on a digital point: the point, not the program, turns it into On).
+  const digital = new Set(script.declared.filter((d) => d.type === "boolean").map((d) => key(d.name)));
+  const bit = (name, v) => (digital.has(key(name)) ? Number(v !== 0) : v);
+  const isInput = new Set(script.declared.filter((d) => d.role === "inputs").map((d) => key(d.name)));
   for (const d of script.declared) {
     const saved = program.values.get(key(d.name))?.saved;
     const isOwn = d.role === "outputs" || d.role === "local";
@@ -198,8 +210,8 @@ export function createScriptSimulator(program, { start = new Date(), probe, fres
     }
     f.args.forEach((name, i) => {
       const target = e.args[i]?.op === "name" && key(e.args[i].name);
-      if (target && scope.values.has(target) && local.get(key(name)) !== before.get(key(name)))
-        scope.values.set(target, local.get(key(name)));
+      if (target && scope.values.has(target) && !isInput.has(target) && local.get(key(name)) !== before.get(key(name)))
+        scope.values.set(target, bit(target, local.get(key(name))));
     });
     return result;
   }
@@ -235,8 +247,8 @@ export function createScriptSimulator(program, { start = new Date(), probe, fres
         const v = at(s.line, () => evaluate(s.value, { ...scope, used }));
         for (const name of s.names) {
           if (!scope.values.has(key(name))) at(s.line, () => variable(name, { values: new Map() }));
-          scope.values.set(key(name), v);
-          if (main) setBy.set(key(name), { line: s.line, value: v, used: [...used] });
+          scope.values.set(key(name), bit(name, v));
+          if (main) setBy.set(key(name), { line: s.line, value: bit(name, v), used: [...used] });
         }
         if (main) trace.set(s.line, { value: v });
       } else if (s.kind === "goto") {
@@ -311,7 +323,8 @@ export function createScriptSimulator(program, { start = new Date(), probe, fres
     steps = 0;
     for (const d of inputs) {
       const stored = program.values.get(key(d.name));
-      const v = forced.get(key(d.name)) ?? stored?.forced ?? stored?.saved;
+      // A Public is the script's own memory: its saved value only starts it (set above); a forced value holds.
+      const v = forced.get(key(d.name)) ?? stored?.forced ?? (d.role === "settings" ? null : stored?.saved);
       if (v !== undefined && v !== null) values.set(key(d.name), v);
     }
     if (waiting && time < waiting.until) return []; // a Wait holds the program

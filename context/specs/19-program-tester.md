@@ -28,7 +28,9 @@ Not in this version: test sheets with PASS / FAIL, Excel report, before / after 
 - [x] Unit tests with made-up programs for blocks, formulas, scripts, drawing, explanation and refusals.
 - [x] Screen in the browser with a real backup: no sideways scroll at 375 px, every control has a name, no console errors.
 - [x] Memory, timer and PID blocks against the simulation of the Menta editor.
-- [ ] Script timing (one line per cycle, `TS`) against a live server.
+- [x] Script logic against the S2FB converter's diagrams of the same scripts, run in the editor-checked block simulator (2026-12-22): 22 of 26 convertible real scripts equal for 3,000 cycles, the 4 others differ by the converter's design; 5 made-up scripts in `test/program-s2fb.test.mjs`. See `context/tools/program-tester.md`, "How sure".
+- [ ] Script timing (one line per cycle, `TS`, `Wait`) against a live server.
+- [ ] Script outputs against saved values: not possible from a backup (only the values of the bound points, saved at other moments).
 
 ## Comparison with the Menta editor (2026-12-17)
 

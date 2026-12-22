@@ -15,6 +15,17 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **Program Tester, the page stays usable during Test all**: the programs are tested in the background, so the page answers while a long program is tested (before, it could stop responding for a minute). Where the browser cannot start the background test, it runs on the page as before.
 - **Program Tester, what was tested**: each program shows **What it does** (its purpose from its own comment, what it reads and writes, each step of a script with where it goes and when, its timers and functions) and **What was tested** (every goal, reached or not, with the case that proved it and a Replay button). The Excel report has the same as two new sheets, Logic and Coverage.
 
+### Fixed
+
+- **Program Tester, scripts**, found by checking the simulator against independent sources (the S2FB converter's diagrams of the same scripts, and a fresh review):
+  - A Public variable that the script writes now keeps the script's value from cycle to cycle. Before, it went back to the backup's value every cycle, so a first-start flag ran its block every cycle and a counter or latch kept in a Public never moved.
+  - A `Boolean` variable or output holds 1 for any value that is not 0 (`B = 5` then `If B = On` is true).
+  - A function no longer changes an Input of the program that calls it.
+  - An `Else If` or `Else` after the `Else` is refused with its line instead of being run.
+  - `MOD` of a negative or non-whole number is a Check ("the controller's rule … is not known") instead of a guessed value.
+  - A program error now reads "… has no defined value. Guard this in the program." instead of claiming what the controller shows.
+  - What each part of the simulator is proven by, and what is not, is written down (`context/tools/program-tester.md`, "How sure"). A new test runs made-up scripts both as script and as the converter's diagram and compares every cycle.
+
 ## [2.8.1] - 2026-12-17
 
 ### Changed

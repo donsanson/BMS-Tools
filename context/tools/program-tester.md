@@ -42,6 +42,7 @@ Test a Script or Function Block program of a server backup without a server: for
 - Diagram units: 8 × 9 px in the drawing; block sizes and pin heights were measured on the wires of 89 real programs.
 - Script: one line (label) runs per cycle; a Goto stops it and its target runs in the next cycle. Function arguments are passed by reference. Flow type `FallThru` is refused.
 - Script arrays: `Numeric V[60]` (own variables only), places from 1; `V[i]` reads and writes, a place outside 1 … size or not whole is an error; a whole array counts as its values in `Average`, `Sum`, `Maximum`, `Minimum`. `For i = a To b [Step s] … Next [i]` runs within the cycle (Step 0 is an error). `Second`, `Minute`, `Hour`, `Day`, `Month`, `Year` read the clock of the cycle, as the clock blocks do. `Wait n` stops the program for n seconds, then it goes on with the statement after the Wait, also inside If and For; Wait is not yet compared with a live server. `Op!!` in a diagram is NOT (checked against saved outputs of a real program).
+- Script variables: a Public is the script's own memory, so its saved value only starts it and the script's value then carries from cycle to cycle (a forced value holds). A `Boolean` variable or output holds 1 for any value that is not 0; a `Numeric` output keeps its number, also on a digital point (the point turns it into On). A function changes an argument of the caller back only when that is not an Input. An `Else If` or `Else` after the `Else` is refused. `MOD` of whole numbers from 0 up is calculated; of a negative or non-whole number it has no certain value (Check): the sources do not agree on the controller's rule.
 - A script function is not run on its own: its row names the programs that call it (Info), or says that none does (Check).
 - Language rules come from the S2FB converter (`script2fbd`) and the Menta help; Function Block blocks match the simulation of the Menta editor, script timing is not proven on a server (spec 19).
 
@@ -53,5 +54,22 @@ Test a Script or Function Block program of a server backup without a server: for
 - Before / after: different input, setting or output names → Different; else the cases of both versions run on both; change times are compared exactly when the cycles are equal, within one cycle of the slower program when not. A changed saved setting that changes no output is still Different.
 - The test sheet has no hold column: a step lasts until the next row with Set of the same case; the run starts at 0 s, with nothing set until the first Set row. "no value" can be expected but not set. Rows of a program that cannot be tested get "Not tested" with the reason. Tolerance `max(0.01, |expected| × 0.001)`.
 
+## How sure (what proves the simulator)
+
+| Part | Proven by | Result (2026-12-22) |
+|---|---|---|
+| Function Block blocks | Cycle by cycle against the simulation of the Menta editor 7.1 (spec 19) | All blocks; where the help and the editor differ, the editor counts |
+| Function Block programs | Outputs without memory against the value the controller saved (`program-site.test.mjs`, and 5 further backups locally) | 179 of 179 on 16 site backups, 18 of 18 on 5 further, 0 wrong |
+| Script logic | Each script that the S2FB converter (`script2fbd`, `prep`) turns into a diagram runs as script and as diagram (the diagram in the editor-checked block simulator), same inputs, every cycle compared. `program-s2fb.test.mjs` keeps 5 made-up scripts (conditions, And / Or / Not, Else If, nesting, Maximum / Minimum / Abs / Round / Int, two lines with Goto) | Real scripts locally: 22 of 26 convertible scripts equal for 3,000 cycles. The 4 others differ by the converter's design, checked one by one: its SR outputs change one cycle after the script (2), it merges a two-line step into one formula (1), it gives 0 for a division by zero (1). A planted `>=` → `>` fails the test |
+| Script code reading | The 109 distinct scripts of 5 backups | 108 read; 1 refused with its line (a statement not supported yet) |
+| Script outputs against a backup | Not possible: a backup holds no values of a script's own, only those of the points it is bound to, saved at other moments (an input point often holds a default 0). Counted in the site test, never asserted | — |
+
+Not proven, and how the tester deals with it:
+- Line timing per cycle (one line a cycle, `Goto`, `TS`, `Wait`) on a live server: noted on the bench ("not yet compared with a live server"). Values that settle under constant inputs do not depend on it. The converter starts a `Wait` one cycle later than the tester.
+- What a controller gives after a division by zero, the root of a negative number and the like: unknown (the converter assumes 0). Such a case stays **Fail** ("… has no defined value. Guard this in the program."): the program does not guard it, whatever the controller shows.
+- `MOD` of a negative or non-whole number: Check, as above.
+- Both sources agree but a server was not asked: `-2^2` is 4 (the sign first), an `Integer` variable keeps a fraction.
+- Differences found in the converter (not changed here): SR one cycle later; a two-line step merged; its rule for `**` in a formula (help: the sign after the power) differs from the Menta editor (`-A**2` = (-A)²), and the editor counts.
+
 ## Tests
-`test/program-tester.test.mjs` (made-up programs), `test/program-site.test.mjs` (real backups in `.local-test`, skipped when missing). Test all: `test/program-auto.test.mjs` (made-up programs and a made-up backup), `test/program-auto-site.test.mjs` (real pairs: before / after Same for every program, Test sheet all PASS; about 3 minutes).
+`test/program-tester.test.mjs` (made-up programs), `test/program-site.test.mjs` (real backups in `.local-test`, skipped when missing), `test/program-s2fb.test.mjs` with `test/fixtures/s2fb` (made-up scripts and the S2FB converter's diagrams of them: script and diagram equal in every cycle). Test all: `test/program-auto.test.mjs` (made-up programs and a made-up backup), `test/program-auto-site.test.mjs` (real pairs: before / after Same for every program, Test sheet all PASS; about 3 minutes).

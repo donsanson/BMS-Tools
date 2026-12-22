@@ -66,7 +66,8 @@ function read(code) {
         const array = ARRAY.exec(name);
         if (!array && name.includes("[")) fail(`this declaration is not supported yet: ${text}`);
         if (array && (role !== "local" || Number(array[2]) < 1)) fail(`this declaration is not supported yet: ${text}`);
-        declared.push(array ? { name: array[1], role, size: Number(array[2]) } : { name, role });
+        const type = m[1].toLowerCase();
+        declared.push(array ? { name: array[1], role, type, size: Number(array[2]) } : { name, role, type });
       }
     } else if ((m = /^([A-Za-z_]\w*)\s*:$/.exec(text) || /^line\s+([A-Za-z_]\w*)$/i.exec(text))) {
       if (open.length) fail("a new line starts inside an If block");
@@ -103,11 +104,14 @@ function read(code) {
       target = open.pop().outer;
     } else if ((m = /^else\s*if\b(.+?)\bthen$/i.exec(text))) {
       if (!top("if")) fail("Else If without If");
+      if (open.at(-1).hasElse) fail("Else If after Else");
       const branch = { line, when: expression(m[1], line), text: m[1].trim(), body: [] };
       open.at(-1).statement.branches.push(branch);
       target = branch.body;
     } else if (/^else$/i.test(text)) {
       if (!top("if")) fail("Else without If");
+      if (open.at(-1).hasElse) fail("Else after Else");
+      open.at(-1).hasElse = true;
       target = open.at(-1).statement.otherwise;
     } else if (/^end\s*if$/i.test(text)) {
       if (!top("if")) fail("Endif without If");

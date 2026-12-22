@@ -26,7 +26,8 @@ The tool cannot know what a program is meant to do. It can prove that every part
 
 - Several programs together (a point written by one program and read by another). Each program is tested alone, as in unit 19.
 - Graphics.
-- A live server or controller.
+- A live server or controller. So script line timing (`Goto`, `TS`, `Wait`) per cycle, what a controller gives after a division by zero, and `MOD` of a negative or non-whole number stay unproven; the tester says so instead of guessing ("How sure" in `context/tools/program-tester.md`).
+- Proving script outputs against a backup: it holds only the values of the points a script is bound to, saved at other moments. Script logic is proven against the S2FB converter instead.
 - Saving anything in the browser: the test sheet lives in the Excel file the engineer keeps.
 - The Windows app: it stays the Upgrade Validator only.
 

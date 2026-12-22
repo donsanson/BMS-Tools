@@ -1,0 +1,5 @@
+Numeric Input T, SP, Run
+Numeric Output Heat, Cool, Alarm
+Heat = Run and T < SP - 1
+Cool = Run and T > SP + 1
+Alarm = (T > SP + 5) or (T < SP - 5)

@@ -55,7 +55,7 @@ export function findingsOf(program, exploration) {
       findings.push({
         level: PROGRAM_ERROR.test(p.reason) ? "Fail" : "Check",
         text: PROGRAM_ERROR.test(p.reason)
-          ? `Program error: ${p.output} has no value: ${p.reason}.`
+          ? `Program error: ${p.reason}: ${p.output} has no defined value. Guard this in the program.`
           : `${p.output} has no certain value: ${p.reason}.`,
         where: { output: p.output },
         case: p.case,

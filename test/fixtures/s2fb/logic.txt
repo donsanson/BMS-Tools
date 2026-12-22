@@ -1,0 +1,9 @@
+Numeric Input A, B, C
+Numeric Output Y
+If A > B and not (C = 1) or A = 0 Then
+  Y = A * 2 + B / 4 - C
+Else If B >= 10 Then
+  Y = Maximum(A, B, C)
+Else
+  Y = Minimum(A, B) - 1
+Endif
