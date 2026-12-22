@@ -26,7 +26,17 @@ export function readDiagram(text) {
     const w = !b && WIRE.exec(line);
     if (b) {
       const id = Number(b[1]);
-      blocks.set(id, { id, name: b[2], type: b[5], param: b[6].slice(1, -1), x: Number(b[3]), y: Number(b[4]), inputs: [], routes: [] });
+      // Op!! is the NOT of the operator blocks (checked against saved outputs of a real program).
+      blocks.set(id, {
+        id,
+        name: b[2],
+        type: b[5] === "Op!!" ? "NOT" : b[5],
+        param: b[6].slice(1, -1),
+        x: Number(b[3]),
+        y: Number(b[4]),
+        inputs: [],
+        routes: [],
+      });
     } else if (w) {
       if (w[2] !== "0") throw new Error(`Block ${w[1]} has a second output; that is not supported.`);
       for (const end of wireEnds(w[3])) wires.push({ from: Number(w[1]), ...end });

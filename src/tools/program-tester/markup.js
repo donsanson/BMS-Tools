@@ -30,6 +30,8 @@ export const template = () =>
       </div>
     </section>
 
+    <section class="panel pt-auto" id="pt-auto" aria-labelledby="pt-auto-h" hidden></section>
+
     <div class="pt-work" id="pt-work" hidden>
       <section class="panel pt-programs" aria-labelledby="pt-list-h">
         <div class="panel-head">

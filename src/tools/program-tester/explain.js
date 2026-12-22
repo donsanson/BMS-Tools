@@ -121,6 +121,8 @@ function block(program, sim, id) {
   };
 }
 
+const listText = (list) => `${list.length} values: ${list.slice(0, 8).join(", ")}${list.length > 8 ? ", …" : ""}`;
+
 function variable(program, sim, name) {
   const same = (x) => x.name.toLowerCase() === name.toLowerCase();
   const role = ["inputs", "outputs", "settings"].find((r) => program[r].some(same));
@@ -138,7 +140,7 @@ function variable(program, sim, name) {
     label: entry?.name || now?.name || name,
     kind,
     digital: Boolean(entry?.digital),
-    value: read ? (read.reason ?? read.value) : (now?.value ?? undefined),
+    value: read ? (read.reason ?? read.value) : Array.isArray(now?.value) ? listText(now.value) : (now?.value ?? undefined),
     text,
     hint: "",
     line: from?.line,

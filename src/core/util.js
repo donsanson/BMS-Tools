@@ -176,6 +176,15 @@ export function xmlUnescape(s) {
     .replace(/&amp;/g, "&");
 }
 
+/**
+ * The text of a script `<Code>` element: base64 in most backups, plain (XML-escaped) text in some.
+ * Base64 has no spaces and a length that is a multiple of 4 (line breaks aside); code has spaces.
+ */
+export function codeText(raw) {
+  const packed = raw.replace(/[\r\n]/g, "");
+  return /^[A-Za-z0-9+/]*={0,2}$/.test(packed) && packed.length % 4 === 0 ? base64ToText(raw) : xmlUnescape(raw);
+}
+
 export function base64ToText(b64) {
   const clean = b64.replace(/[^A-Za-z0-9+/=]/g, "");
   const bin = typeof atob === "function" ? atob(clean) : Buffer.from(clean, "base64").toString("binary");

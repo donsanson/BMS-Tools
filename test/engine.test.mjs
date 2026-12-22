@@ -5,7 +5,7 @@ import { openBackup } from "../src/core/xbk.js";
 import { loadSnapshot } from "../src/core/model.js";
 import { compareSnapshots } from "../src/tools/upgrade-validator/compare.js";
 import { buildWorkbook, issueRows } from "../src/tools/upgrade-validator/report.js";
-import { diffLines, valueKey } from "../src/core/util.js";
+import { codeText, diffLines, valueKey } from "../src/core/util.js";
 import { makeBackup } from "./fixture.mjs";
 
 const env = await nodeEnv();
@@ -90,4 +90,13 @@ test("helpers", () => {
   const d = diffLines("a\nb\nc", "a\nB\nc");
   assert.equal(d.changed, 1);
   assert.equal(d.rows[1].op, "~");
+});
+
+test("script code is read whether the backup stores it as base64 or as plain text", () => {
+  assert.equal(codeText(Buffer.from("Numeric A\r\nA = 1").toString("base64")), "Numeric A\r\nA = 1");
+  assert.equal(
+    codeText("&apos;Returns On\n  If A &gt; 1 Then\n    Return (On)\n  Endif\r"),
+    "'Returns On\n  If A > 1 Then\n    Return (On)\n  Endif\r",
+  );
+  assert.equal(codeText("Numeric A\nA = B + 1"), "Numeric A\nA = B + 1");
 });

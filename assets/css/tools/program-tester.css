@@ -624,3 +624,154 @@
     flex-wrap: wrap;
   }
 }
+
+/* ---------- Test all programs (unit 20) ---------- */
+.pt-auto-body {
+  display: grid;
+  gap: var(--s-4);
+}
+.pt-auto-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--s-4);
+}
+.pt-drop-small {
+  padding: var(--s-3) var(--s-4);
+}
+.pt-auto-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.pt-progress {
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--brand-100);
+  appearance: none;
+}
+.pt-progress::-webkit-progress-bar {
+  background: var(--brand-100);
+  border-radius: 4px;
+}
+.pt-progress::-webkit-progress-value {
+  background: var(--brand-500);
+  border-radius: 4px;
+  transition: width var(--dur-fast) var(--ease-out);
+}
+.pt-progress::-moz-progress-bar {
+  background: var(--brand-500);
+  border-radius: 4px;
+}
+.pt-auto-status {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.pt-auto-status:empty {
+  display: none;
+}
+.pt-auto-table td.num,
+.pt-auto-table th.num {
+  font-variant-numeric: tabular-nums;
+}
+.pt-auto-table td.pt-fail {
+  color: var(--nok-fg);
+  font-weight: 600;
+}
+.pt-cases-body {
+  display: grid;
+  gap: var(--s-4);
+}
+.pt-findings {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.pt-findings li {
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+}
+.pt-behaviour {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) 1fr;
+  gap: var(--s-1) var(--s-4);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.pt-behaviour dt {
+  font-weight: 600;
+  color: var(--ink-700);
+}
+.pt-behaviour dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* Script lines are code; the words of a diagram are read as text. */
+.pt-behaviour.is-code dd {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+.pt-case-list {
+  display: grid;
+  gap: var(--s-1);
+  margin: 0;
+  padding-left: 1.6rem;
+  max-height: 24rem;
+  overflow: auto;
+  font-size: var(--text-sm);
+}
+.pt-case-list li {
+  padding: var(--s-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+.pt-case-list li > * {
+  vertical-align: middle;
+}
+.pt-case-text {
+  display: inline-block;
+  max-width: calc(100% - 7rem);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.pt-case-list .btn {
+  float: right;
+}
+.pt-cases-body h3 {
+  margin: var(--s-2) 0 0;
+  font-size: var(--text-md);
+}
+.pt-part {
+  display: grid;
+  gap: var(--s-2);
+}
+.pt-purpose {
+  margin: 0;
+  max-width: 70ch;
+}
+.pt-outline dd {
+  font-family: inherit;
+  font-size: var(--text-sm);
+}
+.pt-coverage {
+  max-height: 24rem;
+  overflow: auto;
+  font-size: var(--text-sm);
+}
+.pt-coverage td:first-child {
+  overflow-wrap: anywhere;
+}
+.pt-coverage .btn {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .pt-behaviour {
+    grid-template-columns: 1fr;
+  }
+}

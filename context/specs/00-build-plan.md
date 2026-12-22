@@ -22,6 +22,7 @@ Units in build order. Each has a spec in this folder; implement only against its
 | 17 | Upgrade Validator: server settings option | "Compare server settings" off by default; gaps found on six more real upgrades fixed (Modbus device type, script functions, forced IO) | 14 | Done |
 | 18 | Upgrade Validator: clear result | Plain result message, one-page Summary, traceability, remaining audit gaps (switched off, overridden, BACnet values, update settings, accounts, time zone) | 17 | Done |
 | 19 | Program Tester | Function Block and Script programs of a backup run offline: force, time, live diagram, explanation (`19-program-tester.md`) | 02 | Built 2026-12-17; memory, timer and PID blocks match the Menta editor; script timing still to be compared with a live server |
+| 20 | Program Tester: Test all | Every program tested automatically: goals, cases, faulty copies, findings, before / after, test sheet PASS / FAIL, Excel report, command line (`20-program-tester-auto.md`) | 19 | Built 2026-12-22, branch `program-tester-auto`, not committed |
 | 16 | Binding Studio: validation modes and export clarity | Check an existing system / bind / verify after binding against the package manifest; export guidance on screen; export test matrix (see `../working-with-claude.md` → Waiting) | 13 | Requested, spec not written |
 
 Scaling requirements for units 09–11 are recorded in `../architecture.md` ("Scaling plan") and must be designed in before those units start.

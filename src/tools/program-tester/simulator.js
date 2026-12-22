@@ -34,10 +34,12 @@ const key = (name) => name.toLowerCase();
  * The program starts as after a restart: blocks with memory begin at their
  * initial value, because a backup does not hold their state.
  * @param {object} program from `readPrograms`
- * @param {{start?: Date}} [options] clock time of the first cycle
+ * @param {{start?: Date, probe?: Function, fresh?: boolean}} [options] `start`: clock time of the first
+ *   cycle; `probe(block or line, index, kind, a, b)` hears every comparison and choice (unit 20);
+ *   `fresh`: script outputs and variables start at 0 instead of the value of their point
  */
-export function createSimulator(program, { start = new Date() } = {}) {
-  if (program.kind === "Script") return createScriptSimulator(program, { start });
+export function createSimulator(program, { start = new Date(), probe, fresh = false } = {}) {
+  if (program.kind === "Script") return createScriptSimulator(program, { start, probe, fresh });
   if (!program.diagram) throw new Error(program.problem || "This program has no diagram.");
   const { diagram } = program;
   const blocks = [...diagram.values()];
@@ -58,7 +60,7 @@ export function createSimulator(program, { start = new Date() } = {}) {
   const steps = new Map();
   for (const b of blocks) {
     try {
-      steps.set(b.id, prepare(b, valueOf, { cycle: cycle / 1000, start }));
+      steps.set(b.id, prepare(b, valueOf, { cycle: cycle / 1000, start, probe }));
       if (b.type in NEXT_CYCLE) upcoming.set(b.id, NEXT_CYCLE[b.type].start(parameters(b, NEXT_CYCLE[b.type].params)));
     } catch (e) {
       steps.set(b.id, () => {
@@ -150,7 +152,7 @@ function prepare(b, valueOf, environment) {
     };
   if (b.type in PLAIN) return connected(b, PLAIN[b.type].inputs, PLAIN[b.type].run);
   if (b.type in EXPRESSION) {
-    const formula = compileFormula(b.param);
+    const formula = compileFormula(b.param, { probe: environment.probe && ((...x) => environment.probe(b.id, ...x)) });
     return connected(b, formula.inputs, (v) => EXPRESSION[b.type](formula(v)));
   }
   if (b.type in NEXT_CYCLE) {

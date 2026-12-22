@@ -142,6 +142,15 @@ test("logic blocks", () => {
   assert.equal(read({ 1: ["BI", "A", "()"], 2: ["NOT", "", "()", 1], 3: ["BO", "OUT", "()", 2] }, { A: 0 }).value, 1);
 });
 
+test("Op!! is the NOT of the operator blocks", () => {
+  const not = { 1: ["BI", "A", "()"], 2: ["Op!!", "", "()", 1], 3: ["BO", "OUT", "()", 2] };
+  assert.deepEqual(
+    [0, 1].map((A) => read(not, { A }).value),
+    [1, 0],
+  );
+  assert.equal(readDiagram(aut(not)).get(2).type, "NOT");
+});
+
 test("a limit in the diagram is used until its setting has a saved or forced value", () => {
   const blocks = { 1: ["RI", "Temp", "()"], 2: ["PVR", "Limit", "(26)"], 3: ["XPB", "", "{A>B}", 1, 2], 4: ["BO", "OUT", "()", 3] };
   assert.equal(read(blocks, { Temp: 30 }).value, 1);
@@ -580,6 +589,91 @@ test("an output keeps the value of its point until the script sets it", () => {
   assert.equal(sim.read("OUT").value, 42);
 });
 
+test("script arrays: a size in the declaration, elements from 1, a whole array in Average, Sum, Maximum, Minimum", () => {
+  const code = `${IO}Numeric V[3], i\nV[1] = A\nV[2] = B\nV[A + 2] = 4\nOUT = Sum(V) * 100 + Average(V) * 10 + Maximum(V, 9) - Minimum(V) + V[2] / 1000`;
+  assert.ok(Math.abs(result(code, { A: 1, B: 2 }).value - (700 + 70 / 3 + 9 - 1 + 0.002)) < 1e-9);
+  assert.equal(result(`${IO}Numeric V[2]\nOUT = Average(V) + V[2]`, { A: 0, B: 0 }).value, 0);
+});
+
+test("script arrays never guess: an index outside the array or not whole, an array without index", () => {
+  assert.match(result(`${IO}Numeric V[3]\nV[A] = 1`, { A: 4, B: 0 }).reason, /line 4: index 4 of V is outside 1 to 3/);
+  assert.match(result(`${IO}Numeric V[3]\nOUT = V[A]`, { A: 1.5, B: 0 }).reason, /index 1.5 of V is outside 1 to 3/);
+  assert.match(result(`${IO}Numeric V[3]\nOUT = V + 1`, { A: 0, B: 0 }).reason, /V is a list of 3 values/);
+  assert.throws(() => createSimulator(script(`${IO}Numeric V[0]`)), /Line 3/);
+});
+
+test("For … Next runs in one cycle, also with Step; a loop that is not closed is refused", () => {
+  assert.equal(result(`${IO}Numeric i\nOUT = 0\nFor i = 1 to A\n  OUT = OUT + i\nNext i`, { A: 4, B: 0 }).value, 10);
+  assert.equal(result(`${IO}Numeric i\nOUT = 0\nFor i = 10 To 1 Step -3\n  OUT = OUT * 100 + i\nNext`, { A: 0, B: 0 }).value, 10070401);
+  assert.equal(result(`${IO}Numeric i\nFor i = 1 to 3\nNext i\nOUT = i`, { A: 0, B: 0 }).value, 4);
+  assert.throws(() => createSimulator(script(`${IO}Numeric i\nFor i = 1 to 3\nOUT = i`)), /Line 4: For without Next/);
+  assert.throws(() => createSimulator(script(`${IO}Next i`)), /Line 3: Next without For/);
+  assert.throws(() => createSimulator(script(`${IO}Numeric i\nFor i = 1 to 3\nIf A Then\nNext i\nEndif`)), /Line 6/);
+  assert.match(result(`${IO}Numeric i\nFor i = 1 to 3 step 0\nNext i`, { A: 0, B: 0 }).reason, /Step 0/);
+});
+
+test("Second, Minute, Hour, Day, Month and Year read the clock of the cycle", () => {
+  const sim = createSimulator(
+    script(`${IO}OUT = Year * 10000000000 + Month * 100000000 + Day * 1000000 + Hour * 10000 + Minute * 100 + Second`),
+    {
+      start: new Date(2026, 11, 31, 23, 59, 58),
+    },
+  );
+  sim.force({ A: 0, B: 0 });
+  sim.run(3);
+  assert.equal(sim.read("OUT").value, 20270101000001);
+});
+
+test("Wait pauses the script; after the time it goes on with the next statement, also inside If and For", () => {
+  const sim = createSimulator(script(`${IO}OUT = OUT + 1\nWait 3\nOUT = OUT + 10`));
+  sim.force({ A: 0, B: 0 });
+  assert.deepEqual(
+    sim.run(8).map((c) => [c.time, c.value]),
+    [
+      [0, 1],
+      [3, 11],
+      [4, 12],
+      [7, 22],
+      [8, 23],
+    ],
+  );
+  assert.deepEqual(sim.read("OUT").unproven, ["Wait"]);
+  const inner = createSimulator(
+    script(`${IO}Numeric i\nIf A = 1 Then\n  For i = 1 to 2\n    OUT = OUT + i\n    Wait 2\n  Next i\n  OUT = OUT * 10\nEndif`),
+  );
+  inner.force({ A: 1, B: 0 });
+  inner.step();
+  inner.force({ A: 0 }); // the If already chose its branch: the rest of it runs
+  assert.deepEqual(
+    inner.run(5).map((c) => [c.time, c.value]),
+    [
+      [2, 3],
+      [4, 30],
+    ],
+  );
+  assert.match(result(`${IO}Wait A`, { A: -1, B: 0 }).reason, /Wait/);
+});
+
+test("a made-up average of the last minute, written as in real programs", () => {
+  const code = `Numeric Input X\nNumeric Output OUT\nNumeric V[60], i
+Step1:
+V[1] = X
+For i = 1 to 59
+  If Second = i Then
+    V[Second+1] = X
+  Endif
+Next i
+If Second = 59 Then Goto Step2
+Step2:
+OUT = Average(V)
+Goto Step1`;
+  const sim = createSimulator(script(code), { start: new Date(2026, 0, 5) });
+  sim.force({ X: 6 });
+  sim.run(30);
+  sim.force({ X: 12 });
+  assert.deepEqual(sim.run(32), [{ time: 60, name: "OUT", value: 9 }]);
+});
+
 // ---------------- drawing and explanation ----------------
 test("wires keep their corners, also in branches; notes are read", () => {
   const text = [
@@ -662,4 +756,15 @@ test("explain a script variable: its line, and what that line read", () => {
   assert.deepEqual([out.value, out.text, out.line, out.sources], [4, "OUT = X * 2", 5, [{ item: "X", pin: "" }]]);
   assert.deepEqual(explain(p, sim, "X").sources, [{ item: "A", pin: "" }]);
   assert.deepEqual([explain(p, sim, "a").label, explain(p, sim, "a").kind], ["A", "Input"]);
+});
+
+test("explain a script array: its values, the line that set it last, and that an output read it", () => {
+  const p = script(`${IO}Numeric V[3]\nV[2] = A\nOUT = Average(V) + V[2]`);
+  Object.assign(p, { inputs: [{ name: "A", point: "" }], outputs: [{ name: "OUT" }], settings: [] });
+  const sim = createSimulator(p);
+  sim.force({ A: 3 });
+  sim.step();
+  assert.deepEqual(explain(p, sim, "OUT").sources, [{ item: "V", pin: "" }]);
+  const v = explain(p, sim, "V");
+  assert.deepEqual([v.kind, v.value, v.text, v.sources], ["Variable", "3 values: 0, 3, 0", "V[2] = A", [{ item: "A", pin: "" }]]);
 });

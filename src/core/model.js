@@ -1,7 +1,7 @@
 // Builds a comparable snapshot (object tree, effective property values,
 // bindings, program/graphic content) from an opened backup.
 
-import { formatTimestamp, prettyNumber, valueKey, xmlUnescape, base64ToText } from "./util.js";
+import { formatTimestamp, prettyNumber, valueKey, xmlUnescape, codeText } from "./util.js";
 
 const PROPERTY_CLASS = { 0: "Parameter", 1: "Reference", 2: "Property reference", 3: "Reference list", 6: "Variable" };
 const PLATFORM_MEMBERS = [
@@ -404,7 +404,7 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
         if (m) {
           const pe = xmlUnescape(m[1]);
           const code = pe.match(/<Code[^>]*>([\s\S]*?)<\/Code>/);
-          if (code) c.text = base64ToText(code[1]).replace(/\r\n?/g, "\n");
+          if (code) c.text = codeText(code[1]).replace(/\r\n?/g, "\n");
         }
       }
       for (const [k, bytes] of Object.entries(u.files)) c.files[k] = bytes;

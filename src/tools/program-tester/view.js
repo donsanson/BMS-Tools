@@ -10,6 +10,7 @@ import { createSimulator } from "./simulator.js";
 import { draw } from "./drawing.js";
 import { explain } from "./explain.js";
 import { bench, controls, forceControl, formatTime, formatValue, template } from "./markup.js";
+import { createAutoPanel } from "./auto-view.js";
 
 const UNITS = { s: 1, min: 60, h: 3600 };
 const MOST_CYCLES = 100_000; // in one run, so that the page keeps answering
@@ -32,6 +33,7 @@ export function createView(root) {
   let zoom = 1;
   let isFitted = false;
   let opening = 0;
+  let auto = null; // the "Test all programs" panel
 
   const valueOf = (i) => forced.get(lower(i.name)) ?? i.forced ?? i.saved;
   const row = (kind, name) => qsa(root, `[data-${kind}]`).find((r) => lower(r.dataset[kind]) === lower(name));
@@ -41,7 +43,10 @@ export function createView(root) {
     const turn = ++opening;
     stop();
     program = sim = null;
+    auto?.destroy();
+    auto = null;
     $("#pt-work").hidden = true;
+    $("#pt-auto").hidden = true;
     const drop = $("#pt-drop");
     const say = (name, title, text) => render($("#pt-drop-text"), html`${icon(name)}<strong>${title}</strong><small>${text}</small>`);
     drop.classList.remove("is-loaded", "is-error");
@@ -65,6 +70,14 @@ export function createView(root) {
         `${server} ${programs.length ? "" : "It holds no Script or Function Block programs. "}Click or drop to replace.`,
       );
       $("#pt-work").hidden = !programs.length;
+      $("#pt-auto").hidden = !programs.length;
+      if (programs.length)
+        auto = createAutoPanel($("#pt-auto"), {
+          programs,
+          backup: { name: file.name, server: info.serverName || "" },
+          openProgram: (p) => (choose(p), $("#pt-bench")),
+          replay,
+        });
       $("#pt-q").value = "";
       renderList();
       render(
@@ -137,6 +150,35 @@ export function createView(root) {
     render($("#pt-run-area"), controls(program, sim));
     for (const [name, v] of forced) setField(name, v);
     advance(() => sim.step());
+  }
+
+  /**
+   * Plays a test case of "Test all" on the bench: a fresh start at the case's clock, each
+   * step's values forced and held, so the engineer can follow it in the diagram or the code.
+   */
+  function replay(p, testCase) {
+    if (p !== program) choose(p);
+    stop();
+    changes = [];
+    changedAt = new Map();
+    forced = new Map();
+    try {
+      sim = createSimulator(program, { start: testCase.clock, fresh: true });
+    } catch (e) {
+      sim = null;
+      render($("#pt-run-area"), html`<p class="alert pt-alert">This program cannot be tested: ${e.message}</p>`);
+      return;
+    }
+    render($("#pt-run-area"), controls(program, sim));
+    const found = [];
+    for (const s of testCase.steps) {
+      for (const [name, v] of Object.entries(s.set)) forced.set(lower(name), v);
+      sim.force(s.set);
+      for (let k = 0; k < Math.max(1, Math.round(s.hold / sim.cycle)); k++) found.push(...sim.step());
+    }
+    for (const [name, v] of forced) setField(name, v);
+    advance(() => found);
+    $("#pt-name").scrollIntoView({ block: "start" });
   }
 
   /** Runs some cycles and shows the result. */
@@ -509,6 +551,7 @@ export function createView(root) {
     destroy() {
       opening++;
       stop();
+      auto?.destroy();
       abort.abort();
     },
   };

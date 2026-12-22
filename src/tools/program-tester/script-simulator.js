@@ -1,7 +1,8 @@
 // Runs a Script program without a controller. One line (label) of the program
 // runs per cycle: a Goto stops the line and its target runs in the next cycle;
-// without a Goto a Looping program runs the same line again.
-import { parseScript } from "./script-parser.js";
+// without a Goto a Looping program runs the same line again. Wait n stops the
+// program for n seconds; then it goes on with the statement after the Wait.
+import { comparisonsOf, parseScript } from "./script-parser.js";
 
 const key = (name) => name.toLowerCase();
 const round = (v) => Math.sign(v) * Math.floor(Math.abs(v) + 0.5);
@@ -25,6 +26,7 @@ const LISTS = {
   maximum: (...v) => Math.max(...v),
   minimum: (...v) => Math.min(...v),
   average: (...v) => v.reduce((a, b) => a + b, 0) / v.length,
+  sum: (...v) => v.reduce((a, b) => a + b, 0),
 };
 Object.assign(LISTS, { max: LISTS.maximum, min: LISTS.minimum });
 const nonZero = (b) => {
@@ -46,16 +48,28 @@ const OPERATORS = {
   ">=": (a, b) => Number(a >= b),
 };
 /** What a program uses that was not yet compared with a live server. */
-const TIMING = { goto: "Goto", ts: "TS", scan: "Scan", date: "Date" };
+const TIMING = { goto: "Goto", wait: "Wait", ts: "TS", scan: "Scan", date: "Date" };
+/** Words that read the clock of the cycle, as the clock blocks of a diagram do. */
+export const CLOCK = {
+  second: (d) => d.getSeconds(),
+  minute: (d) => d.getMinutes(),
+  hour: (d) => d.getHours(),
+  day: (d) => d.getDate(),
+  month: (d) => d.getMonth() + 1,
+  year: (d) => d.getFullYear(),
+};
 const MOST_STEPS = 10000;
 
 /**
  * The program starts as after a restart: at its first line, own variables 0,
  * outputs at the value their point has in the backup.
  * @param {object} program from `readPrograms`
- * @param {{start?: Date}} [options] clock time of the first cycle
+ * @param {{start?: Date, probe?: Function, fresh?: boolean}} [options] clock time of the first cycle;
+ *   `probe(line, index, kind, a, b)` hears each comparison of an If condition, then the
+ *   condition itself as `(line, -1, "if", 1 or 0)`; `fresh`: outputs and
+ *   own variables start at 0 (see `createSimulator`)
  */
-export function createScriptSimulator(program, { start = new Date() } = {}) {
+export function createScriptSimulator(program, { start = new Date(), probe, fresh = false } = {}) {
   if (program.problem) throw new Error(program.problem);
   const script = parseScript(program.code);
   if (script.args.length) throw new Error("This is a script function: it runs inside the programs that call it.");
@@ -76,7 +90,15 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
   const outputs = script.declared.filter((d) => d.role === "outputs");
   const forced = new Map();
   const values = new Map();
-  for (const d of script.declared) values.set(key(d.name), program.values.get(key(d.name))?.saved ?? (d.role === "inputs" ? null : 0));
+  for (const d of script.declared) {
+    const saved = program.values.get(key(d.name))?.saved;
+    const isOwn = d.role === "outputs" || d.role === "local";
+    if (d.size) values.set(key(d.name), new Array(d.size).fill(0));
+    else values.set(key(d.name), fresh && isOwn ? 0 : (saved ?? (d.role === "inputs" ? null : 0)));
+  }
+  // Each comparison of an If condition, numbered from left to right in its line (unit 20).
+  const numbered = new Map();
+  for (const condition of conditions(script.lines)) comparisonsOf(condition).forEach((c, i) => numbered.set(c, i));
   const labels = new Map(script.lines.map((l, i) => [key(l.label), i]));
 
   let time = -cycle;
@@ -85,6 +107,7 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
   let error = "";
   let steps = 0;
   let ran = ""; // label of the line that ran last
+  let waiting = null; // {until: ms, path} while a Wait holds the program
   let trace = new Map(); // source line → what happened there in the last cycle
   const setBy = new Map(); // name → {line, value, used: [[name, value]]}
 
@@ -93,8 +116,14 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
     if (e.op === "number") return e.value;
     if (e.op === "name") {
       const v = variable(e.name, scope);
+      if (Array.isArray(v)) throw new Error(`${e.name} is a list of ${v.length} values: give the place, as ${e.name}[1]`);
       scope.used?.set(e.name, v);
       return v;
+    }
+    if (e.op === "index") {
+      const { list, at } = place(e, scope);
+      scope.used?.set(e.name, list[at - 1]);
+      return list[at - 1];
     }
     if (e.op === "and") return Number(get(e.a) !== 0 && get(e.b) !== 0);
     if (e.op === "or") return Number(get(e.a) !== 0 || get(e.b) !== 0);
@@ -102,7 +131,10 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
     if (e.op === "truth") return Number(get(e.a) !== 0);
     if (e.op === "negative") return -get(e.a);
     if (e.op === "call") return call(e, scope);
-    return certain(e.op, OPERATORS[e.op](get(e.a), get(e.b)));
+    const a = get(e.a);
+    const b = get(e.b);
+    if (probe && scope.line !== undefined && numbered.has(e)) probe(scope.line, numbered.get(e), e.op, a, b);
+    return certain(e.op, OPERATORS[e.op](a, b));
   }
 
   function variable(name, scope) {
@@ -112,17 +144,33 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
       if (v === null) throw new Error(`input "${name}" has no saved value: force it`);
       return v;
     }
+    if (k in CLOCK) return CLOCK[k](new Date(start.getTime() + Math.max(time, 0)));
     if (k === "ts") return (time - since) / 1000;
     if (k === "scan") return cycle / 1000;
     if (k === "date") return (start.getTime() + time) / 1000;
     throw new Error(`"${name}" is not known`);
   }
 
+  /** The array and the place (from 1) an `index` expression points at. */
+  function place(e, scope) {
+    if (!scope.values.has(key(e.name))) throw new Error(`"${e.name}" is not known`);
+    const list = scope.values.get(key(e.name));
+    if (!Array.isArray(list)) throw new Error(`${e.name} is not a list`);
+    const at = evaluate(e.at, scope);
+    if (!Number.isInteger(at) || at < 1 || at > list.length) throw new Error(`index ${at} of ${e.name} is outside 1 to ${list.length}`);
+    return { list, at };
+  }
+
   function call(e, scope) {
     const k = key(e.name);
     if (k === "passed") return Number(evaluate(e.args[0], scope) <= scope.passed);
     if (program.functions?.has(k)) return callOwn(e, scope);
-    const v = e.args.map((a) => evaluate(a, scope));
+    const whole = (a) => a.op === "name" && Array.isArray(scope.values.get(key(a.name))) && scope.values.get(key(a.name));
+    const v = e.args.flatMap((a) => {
+      const list = whole(a);
+      if (list) scope.used?.set(a.name, list);
+      return list || [evaluate(a, scope)];
+    });
     if (k in LISTS && v.length) return LISTS[k](...v);
     if (k in FUNCTIONS && v.length === 1) return certain(e.name, FUNCTIONS[k](v[0]));
     throw new Error(`the function ${e.name} with ${v.length} value(s) is not supported yet`);
@@ -133,6 +181,9 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
     const f = functionOf(e.name);
     if (scope.depth > 20) throw new Error(`the function ${e.name} calls itself`);
     const local = new Map(f.declared.map((d) => [key(d.name), 0]));
+    for (const a of e.args)
+      if (a.op === "name" && Array.isArray(scope.values.get(key(a.name))))
+        throw new Error(`a list (${a.name}) given to the function ${e.name} is not supported yet`);
     f.args.forEach((name, i) => local.set(key(name), e.args[i] ? evaluate(e.args[i], scope) : 0));
     const before = new Map(local);
     const inner = { values: local, passed: e.args.length, depth: (scope.depth || 0) + 1 };
@@ -153,9 +204,16 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
     return result;
   }
 
-  /** @returns {{label: string} | {value: number} | undefined} a Goto, a Return, or the end of the statements */
-  function execute(body, scope) {
-    for (const s of body) {
+  /**
+   * @param {object[] | null} [resume] where a Wait stopped: per level {i: statement, b: If branch (-1 Else), to, step: For}
+   * @returns {{label: string} | {value: number} | {wait: number, path: object[]} | undefined}
+   *   a Goto, a Return, a Wait, or the end of the statements
+   */
+  function execute(body, scope, resume = null) {
+    for (let i = resume ? resume[0].i : 0; i < body.length; i++) {
+      const s = body[i];
+      const here = resume && i === resume[0].i ? resume : null;
+      resume = null;
       if (++steps > MOST_STEPS) throw new Error("the program does not come to an end in one cycle");
       const at = (line, run) => {
         try {
@@ -165,7 +223,14 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
         }
       };
       const main = !scope.depth;
-      if (s.kind === "set") {
+      if (s.kind === "set" && s.at) {
+        const used = new Map();
+        const v = at(s.line, () => evaluate(s.value, { ...scope, used }));
+        const { list, at: index } = at(s.line, () => place({ name: s.names[0], at: s.at }, scope));
+        list[index - 1] = v;
+        if (main) setBy.set(key(s.names[0]), { line: s.line, value: v, used: [...used] });
+        if (main) trace.set(s.line, { value: v });
+      } else if (s.kind === "set") {
         const used = new Map();
         const v = at(s.line, () => evaluate(s.value, { ...scope, used }));
         for (const name of s.names) {
@@ -178,23 +243,62 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
         if (main) trace.set(s.line, { ...trace.get(s.line), goto: s.label });
         return { label: s.label };
       } else if (s.kind === "return") return { value: at(s.line, () => evaluate(s.value, scope)) };
-      else {
-        let chosen = s.otherwise;
-        for (const b of s.branches) {
-          const yes = at(b.line, () => evaluate(b.when, scope)) !== 0;
-          if (main) trace.set(b.line, { condition: yes });
-          if (yes) {
-            chosen = b.body;
-            break;
-          }
+      else if (s.kind === "wait") {
+        if (here) continue; // the time of this Wait has passed
+        if (!main) at(s.line, () => fail("Wait in a function is not supported yet"));
+        const seconds = at(s.line, () => evaluate(s.value, scope));
+        if (!(seconds >= 0)) at(s.line, () => fail(`Wait ${seconds} is not a time`));
+        trace.set(s.line, { wait: seconds });
+        return { wait: seconds, path: [{ i }] };
+      } else if (s.kind === "for") {
+        const name = s.name;
+        const get = () => at(s.line, () => variable(name, scope));
+        let { to, step } = here?.[0] ?? {};
+        if (!here) {
+          const from = at(s.line, () => evaluate(s.from, scope));
+          to = at(s.line, () => evaluate(s.to, scope));
+          step = at(s.line, () => evaluate(s.step, scope));
+          if (step === 0) at(s.line, () => fail("Step 0 never ends the loop"));
+          get();
+          scope.values.set(key(name), from);
         }
-        const end = execute(chosen, scope);
+        let inner = here ? here.slice(1) : null;
+        while (inner || (step > 0 ? get() <= to : get() >= to)) {
+          if (++steps > MOST_STEPS) throw new Error("the program does not come to an end in one cycle");
+          const end = execute(s.body, scope, inner);
+          inner = null;
+          if (end?.path) return { ...end, path: [{ i, to, step }, ...end.path] };
+          if (end) return end;
+          scope.values.set(key(name), get() + step);
+        }
+      } else {
+        let chosen = s.otherwise;
+        let branch = -1;
+        if (here) {
+          branch = here[0].b;
+          chosen = branch < 0 ? s.otherwise : s.branches[branch].body;
+        } else
+          for (const [n, b] of s.branches.entries()) {
+            const yes = at(b.line, () => evaluate(b.when, main ? { ...scope, line: b.line } : scope)) !== 0;
+            if (main) trace.set(b.line, { condition: yes });
+            if (main) probe?.(b.line, -1, "if", Number(yes));
+            if (yes) {
+              chosen = b.body;
+              branch = n;
+              break;
+            }
+          }
+        const end = execute(chosen, scope, here ? here.slice(1) : null);
+        if (end?.path) return { ...end, path: [{ i, b: branch }, ...end.path] };
         if (end) return end;
       }
     }
     return undefined;
   }
 
+  const fail = (why) => {
+    throw new Error(why);
+  };
   const certain = (name, v) => {
     if (!Number.isFinite(v)) throw new Error(`${name} has no result for this value`);
     return v;
@@ -210,11 +314,15 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
       const v = forced.get(key(d.name)) ?? stored?.forced ?? stored?.saved;
       if (v !== undefined && v !== null) values.set(key(d.name), v);
     }
+    if (waiting && time < waiting.until) return []; // a Wait holds the program
     const { label, body } = script.lines[current];
     ran = label;
+    const resume = waiting?.path ?? null;
+    waiting = null;
     try {
-      const end = execute(body, { values, passed: 0, depth: 0 });
+      const end = execute(body, { values, passed: 0, depth: 0 }, resume);
       error = "";
+      if (end?.path) waiting = { until: time + end.wait * 1000, path: end.path };
       if (end?.label) {
         const next = labels.get(key(end.label));
         if (next === undefined) throw new Error(`there is no line "${end.label}"`);
@@ -270,8 +378,21 @@ export function createScriptSimulator(program, { start = new Date() } = {}) {
     /** Where a variable got its value: {line, value, used: [[name, value]]}, or undefined. */
     setBy: (name) => setBy.get(key(name)),
     /** All variables of the program now. */
-    variables: () => script.declared.map((d) => ({ ...d, value: values.get(key(d.name)) })),
+    variables: () =>
+      script.declared.map((d) => {
+        const v = values.get(key(d.name));
+        return { ...d, value: Array.isArray(v) ? [...v] : v };
+      }),
   };
+}
+
+/** The conditions of the If statements, at any depth. */
+export function* conditions(node) {
+  if (Array.isArray(node)) for (const n of node) yield* conditions(n);
+  else if (node && typeof node === "object") {
+    if (node.kind === "if") for (const b of node.branches) yield b.when;
+    for (const n of Object.values(node)) if (typeof n === "object") yield* conditions(n);
+  }
 }
 
 /** Words of `TIMING` the program uses. */
@@ -279,6 +400,7 @@ function* words(node) {
   if (Array.isArray(node)) for (const n of node) yield* words(n);
   else if (node && typeof node === "object") {
     if (node.kind === "goto") yield TIMING.goto;
+    if (node.kind === "wait") yield TIMING.wait;
     if (node.op === "name" && key(node.name) in TIMING && key(node.name) !== "goto") yield TIMING[key(node.name)];
     for (const n of Object.values(node)) yield* words(n);
   }
