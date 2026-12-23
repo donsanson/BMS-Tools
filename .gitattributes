@@ -4,3 +4,4 @@
 *.xbk binary
 # Compared byte for byte, with their Windows line ends
 test/fixtures/script-to-fbd/** -text
+test/fixtures/editor-pictures/*.aut -text

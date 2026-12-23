@@ -249,6 +249,79 @@ dialog.drawer.sf-drawer {
   line-height: 1.55;
 }
 
+/* ---------- a screenshot next to what was read ---------- */
+dialog.drawer.sf-review {
+  width: min(1600px, 100vw);
+}
+.sf-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
+  gap: var(--s-6);
+  align-items: start;
+}
+.sf-seen {
+  position: sticky;
+  top: var(--s-5);
+}
+.sf-seen .sf-canvas {
+  max-height: calc(100vh - 11rem);
+}
+.sf-seen canvas {
+  display: block; /* never scaled: a person compares single letters */
+}
+.sf-read {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.sf-read h4,
+.sf-read p {
+  margin: 0;
+}
+.sf-questions {
+  display: grid;
+  gap: var(--s-3);
+  max-height: 40vh;
+  margin: 0;
+  padding: var(--s-1);
+  overflow: auto;
+  font-size: var(--text-sm);
+  list-style: none;
+}
+.sf-questions li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: start;
+}
+.sf-questions .input {
+  width: 100%;
+  margin-top: var(--s-1);
+}
+.sf-questions .input[aria-invalid="true"] {
+  border-color: var(--nok-fg);
+}
+.sf-list-text {
+  padding: var(--s-3);
+  width: 100%;
+  height: 22rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  resize: vertical;
+}
+
+@media (max-width: 1000px) {
+  .sf-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sf-seen {
+    position: static;
+  }
+  .sf-seen .sf-canvas {
+    max-height: 45vh;
+  }
+}
 @media (max-width: 760px) {
   .sf-actions {
     justify-items: stretch;

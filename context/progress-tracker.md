@@ -39,13 +39,15 @@ Update this file after every meaningful implementation change.
 - Unit 23, step 3 — The other blocks of the Menta editor (2026-12-23, same branch, not committed): all except OPT, simulated as the editor does (values in `test/fixtures/menta-editor`), explained, drawn, tested and allowed in lists. Measured rules and what is not proven: `specs/23-menta-blocks.md`, "Step 3: result".
 - Unit 23, step 2 — Programs from a drawing (2026-12-23, same branch, not committed): a text list of blocks and wires becomes a checked `.aut` with picture and report; the Program Tester opens `.aut` files; both fan sheets rebuilt from lists behave the same as the programs made by hand; every block type opened in the editor, and all but the clocks calculated the same there. Step 3 (the other blocks) waits for the user.
 
+- Unit 22, step B — Screenshots of the Menta editor (2026-12-23): plain scripts, no AI. Every block type, letter and wire read from pixels; what is not certain is asked in a window next to the picture, and the result is a list as in unit 23. Compared with their `.aut`: 22 made-up diagrams, no silent difference. Left: try it on a second computer.
+
 ## In Progress
 
 - None.
 
 ## Next Up
 
-- **Function blocks from a picture (unit 22), asked 2026-12-23:** approach 1 chosen. Step A (exact files: `.aut`, exports, backups) is built, not committed. Step B (editor screenshots) waits for example pictures.
+- **Function blocks from a picture (unit 22), asked 2026-12-23:** approach 1 chosen. Step A (exact files: `.aut`, exports, backups) and step B (screenshots of the Menta editor) are built. Photos, PDFs and drawings stay out: write a list (unit 23).
 - **Program Tester (unit 19), built 2026-12-17:** first version with screen. Memory, timer and PID blocks compared with the Menta editor's simulation and corrected (spec 19). Unit 20 (Test all) built 2026-12-22. Next: commit unit 20 when the user asks; compare scripts with a live server. Open: who checks the Expected column of the test sheets; is a spare server or controller available.
 - **Upgrade Validator, requested 2026-12-17:** units 14, 15, 17 and 18 are built. Possible next: batch mode for several pairs, trend history, comments per item. Left: commit both repos, try the `.exe` on a second computer, GitHub repo and CI for the app, a signing certificate.
 - **Requested 2026-12-16 (Binding Studio unit 16, not started):** validation as separate options by use case (check an existing system / final validation after binding: verify a re-export or backup against the package manifest), clear selection of the bindings wanted, export of the bound XML made unambiguous on screen and verified per scenario. What exists and the gaps: `context/working-with-claude.md` → "Waiting".

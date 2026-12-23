@@ -4,6 +4,7 @@ import { icon } from "../../core/icons.js";
 import { getBackupEnv, getJSZip } from "../../core/env.js";
 import { backupRows, diagramRows, isBackup } from "./diagrams.js";
 import { LIST_GUIDE } from "./block-list.js";
+import { createPictureWindow, template as pictureWindow } from "./picture-window.js";
 import { convertAll, downloadFiles, drawingOf, namesOf } from "./results.js";
 
 const STATUS_CLASS = {
@@ -17,6 +18,7 @@ const STATUS_CLASS = {
 };
 const STATUS_ICON = { Converted: "check", Made: "flow", Copied: "file", Check: "alert", Failed: "x", Refused: "x", Function: "link" };
 const READABLE = /\.(xml|txt|aut|xbk|zip)$/i;
+const PICTURE = /\.(png|jpe?g|bmp|webp)$/i;
 
 const stamp = (s) => html`<span class="stamp ${STATUS_CLASS[s]}">${icon(STATUS_ICON[s])}${s}</span>`;
 const plural = (n, word) => `${fmtInt(n)} ${word}${n === 1 ? "" : "s"}`;
@@ -37,12 +39,12 @@ const template = () =>
       </div>
       <div class="panel-body sf-inputs">
         <label class="sf-drop" id="sf-drop">
-          <input type="file" accept=".xml,.txt,.aut,.xbk,.zip" multiple class="visually-hidden" id="sf-files" />
+          <input type="file" accept=".xml,.txt,.aut,.xbk,.zip,.png,.jpg,.jpeg,.bmp,.webp" multiple class="visually-hidden" id="sf-files" />
           ${icon("upload")}<strong>Drop files or a folder here</strong>
           <small
             >or click to choose. Scripts: <code>.xml</code> exports or <code>.txt</code>, with the functions they call (for example Range).
-            Diagrams: <code>.xml</code> exports, <code>.aut</code>, or a server backup (<code>.xbk</code>). From a drawing: a list of its
-            blocks (<code>.txt</code>), see below</small
+            Diagrams: <code>.xml</code> exports, <code>.aut</code>, or a server backup (<code>.xbk</code>). Pictures: a screenshot of the
+            Menta editor (<code>.png</code>), or press Ctrl+V. From a drawing: a list of its blocks (<code>.txt</code>), see below</small
           >
         </label>
         <div class="sf-list" id="sf-list" hidden></div>
@@ -84,7 +86,7 @@ const template = () =>
 
     <section class="panel" aria-labelledby="sf-list-h">
       <div class="panel-head">
-        <h2 id="sf-list-h">Make a program from a drawing</h2>
+        <h2 id="sf-list-h">Make a program from a drawing or a screenshot</h2>
         <span class="spacer"></span>
         <button class="btn" id="sf-guide">${icon("download")}Save the guide with all blocks</button>
       </div>
@@ -94,6 +96,11 @@ const template = () =>
           that as a <code>.txt</code> file and add it above.
         </p>
         <pre class="sf-example" tabindex="0" aria-label="Example of a list">${EXAMPLE}</pre>
+        <p>
+          A screenshot of the Menta editor is read for you: open the program at normal zoom with the simulation stopped, make the window
+          large enough for the whole diagram, take the picture with the Snipping Tool and add it above or press Ctrl+V. What the picture
+          does not show, like the end of a long name, is asked.
+        </p>
         <ul>
           <li>Only blocks that the Menta editor has are accepted. Every mistake is named with its line.</li>
           <li>The guide explains every block and can be used as a start for your own list.</li>
@@ -128,7 +135,8 @@ const template = () =>
         <button class="btn btn-ghost btn-icon" id="sf-detail-close" aria-label="Close details">${icon("x")}</button>
       </div>
       <div class="drawer-body" id="sf-detail-body"></div>
-    </dialog>`;
+    </dialog>
+    ${pictureWindow()}`;
 
 export function createView(root) {
   render(root, template());
@@ -174,7 +182,9 @@ export function createView(root) {
   async function add(added) {
     if (running) return;
     const skipped = [];
+    const pictures = added.filter((f) => PICTURE.test(f.name));
     for (const f of added) {
+      if (pictures.includes(f)) continue;
       if (!READABLE.test(f.name)) skipped.push(f.name);
       else {
         const bytes = new Uint8Array(await f.arrayBuffer());
@@ -193,11 +203,25 @@ export function createView(root) {
       html`${icon("info")}
         <div>
           <strong>${plural(skipped.length, "file")} left out.</strong> Only <code>.xml</code>, <code>.txt</code>, <code>.aut</code> and
-          <code>.xbk</code> files can hold programs: ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? " and others" : ""}.
+          <code>.xbk</code> files and pictures can hold programs:
+          ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? " and others" : ""}.
         </div>`,
     );
-    showFiles();
+    if (added.length > pictures.length) showFiles();
+    for (const f of pictures) if (alive) await showPicture(f);
   }
+  const showPicture = createPictureWindow(root, (name, text) => {
+    files.push({ name, bytes: new TextEncoder().encode(text) });
+    showFiles();
+  });
+  /** Ctrl+V with a screenshot. */
+  const paste = (e) => {
+    const pictures = [...e.clipboardData.files].filter((f) => PICTURE.test(f.name));
+    if (!pictures.length) return;
+    e.preventDefault();
+    add(pictures);
+  };
+  document.addEventListener("paste", paste);
 
   const drop = $("#sf-drop");
   $("#sf-files").addEventListener("change", async (e) => {
@@ -453,6 +477,7 @@ export function createView(root) {
     destroy() {
       alive = false;
       worker?.terminate();
+      document.removeEventListener("paste", paste);
     },
   };
 }

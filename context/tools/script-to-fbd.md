@@ -7,6 +7,7 @@ Converts EBO Script programs into Menta Function Block programs and proves each 
 - In: script exports (`.xml`, any number, or a folder) and `.txt` scripts. Functions in any file serve all programs.
 - In, for diagrams: `.aut`, exports (`.xml`, mixed with scripts or not), backups (`.xbk`, `.zip`). Scripts in a backup are counted, not converted.
 - In, from a drawing: a `.txt` list, one line per block: `Wait = DELAY (120,0) <- Cold`. The page gives a guide with every block.
+- In, from a screenshot of the Menta editor (`.png` and others, or Ctrl+V): a window shows what was read as such a list, with a `?` for each open item. The person completes and compares it; then it is a list like any other (spec 22, step B).
 - Out, per program: `<program>.aut` (open it in the Function Block Editor), `<program>_report.txt`, `FBP_<program>.xml`. For all: a zip with these, `summary.csv`, `HOW TO LOAD IN EBO.txt` and a picture (`.svg`) of each diagram.
 - Result: **Converted** (equal to the script in the check), **Made** (from a list: the diagram has exactly its blocks and wires; whether the list is what the drawing asks, a person must compare), **Copied** (a diagram, byte for byte as in the source), **Check** (files are given, and the row says what a person must look at: a PIDA block, a Public kept inside the diagram, an output that never changed or is never written, a script the simulators could not run, a value at a limit that rounding can move), **Refused** (the script uses something that cannot be converted for certain; the line is named), **Failed** (unreadable file, or the diagram did not equal the script: no files are given), **Function** (built into its callers).
 
@@ -21,6 +22,8 @@ Converts EBO Script programs into Menta Function Block programs and proves each 
 | `graph.js`, `layout.js` | Blocks and connections; columns, wires, wire lines of the `.aut` |
 | `blocks.js` | The blocks this tool writes: pins, types, settings, sizes. Used by the layout and the lists |
 | `block-list.js` | A list of blocks and wires → checked → diagram, report; the guide |
+| `picture.js` | Screenshot (pixels) → blocks, wires, questions and the list. `picture-letters.js`: the letters as Windows draws them, made by `test/fixtures/editor-pictures/make-letters.py` |
+| `picture-window.js` | The window that shows the picture, the questions and the list |
 | `menta.js` | Expression → Menta formula text, and that text → calculation |
 | `selftest.js` | The converter's own check (script model against diagram model), decides simplified or exact |
 | `pidlift.js`, `pid.js` | A PID function call → a PIDA block |
@@ -32,6 +35,8 @@ Converts EBO Script programs into Menta Function Block programs and proves each 
 | `view.js`, `worker.js`, `index.js` | Screen; the conversion runs in a worker, or on the page when none can start |
 
 ## Key facts / rules
+- **Screenshots: only what matches is read.** Normal zoom, original size, simulation stopped. Letters are laid side by side as Windows does and must equal the pixels within 100 of 255, with no other text that fits almost as well; a wire needs exactly one source. A higher tolerance leaves more open, not less, because letters start to look alike. Measured: 22 made-up diagrams (247 blocks, 292 wires) without a silent difference; other smoothing and noise only leave more open.
+- **A screenshot does not show** the end of a name longer than its block, decimals after the second, the points of CURVE, VECTOR and POLY, the limits of inputs. The first three are asked, the last is said in the window. TimeConst of RI is read and named, but this tool writes 0.
 - **Forms.** Simplified: one expression per value, only when it equals the script on every scan; otherwise exact: a `Line` number in an XPI + DELI, one state per label or Wait. PIDA block: optional, close to the script's PID, not identical; the report gives the measured difference.
 - **Same blocks, formulas, connections and reports as the desktop converter, except for the points below.** A change of a rule belongs in both. `make.py` in the fixtures folder writes the expected files with the desktop converter. The tie order in `boolmin.js` follows Python's set order: with another order 14 of 45 real programs get a different (equal) formula.
 - **Where the port differs on purpose:**

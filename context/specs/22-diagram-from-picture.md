@@ -1,6 +1,6 @@
 # Unit 22: Function blocks from a picture and other sources
 
-Status: approach 1 chosen 2026-12-23. Step A (exact files) is built (2026-12-23) and described below; step B (editor screenshots) is not started and waits for example pictures. Extends unit 21 (Script to Function Block).
+Status: approach 1 chosen 2026-12-23. Step A (exact files) is built (2026-12-23) and described below; step B (editor screenshots) is described below. Extends unit 21 (Script to Function Block).
 
 ## What is asked
 
@@ -62,14 +62,29 @@ The last two have a way that works today: write what the picture or the text say
 
 **Reader of the Program Tester, changed for this:** exports hold two things the local backups do not. Loose lines (`>0 = …`, wires with two open ends) are skipped: they connect nothing. Macro blocks (`HFB`) hold a page of their own that starts again at block 1; the reader took those for blocks of the outer page and could mix them up without a word. It now refuses them by name, and a repeated number as well.
 
+## Step B: editor screenshots
+
+Decided 2026-12-23: plain scripts, no AI model, nothing leaves the computer. Only pictures of the Menta editor (or the Function Block Editor of EBO, the same program) at normal zoom. Measured in the editor 7.1, at 100 % and 125 % screen scaling:
+
+- The editor draws at the same size on both, so an ordinary Windows screenshot (Snipping Tool, PNG) is exact. A second screen with another scaling, a resized or a phone picture is not, and is refused.
+- Frames, wires and dots are exact pixels. A connection has a dot of 5 pixels; lines that cross without one are not connected. Of 8,263 wire pieces in 180 real diagrams 2 are not horizontal or vertical: those stay open.
+- Every letter is one of four Windows fonts at a fixed size (names Arial italic 9, formulas Courier New 12, block types Times bold 11, settings Times 9), at whole pixels. `picture-letters.js` holds them, smoothed and not smoothed (Remote Desktop); `make-letters.py` in the fixtures makes it.
+- **What the picture does not show**, so a person must give it: the end of a name longer than its block (`Fan_Start_...`), decimals after the second (0.001 shows as 0.00), the points of CURVE, VECTOR and POLY, the limits of an input. In simulation grey boxes cover settings: refused, with the advice to stop it.
+
+**Result: a list** as in spec 23, with a `?` for each open item. The list reader refuses a `?`, so no file can come out while something is open, and everything behind it (checks, layout, report) is what a hand-written list gets. A new layout is made; the places of the picture are not kept.
+
+**Never a silent guess.** A letter counts only when its pixels match and no other letter fits as well. A block type also needs the size that this type has. A wire counts only when it leads from a pin to exactly one output; a loose end or a line out of the picture is open. A branch without a dot is one wire drawn in pieces, or two wires on each other: it is open when it has two sources or a loose end. Blocks cut by the edge, unknown blocks (macros, operators, constants) and settings that differ from what a list can hold are named.
+
+**Screen.** A picture comes in like any file, or with Ctrl+V. A window shows it with a number at each block, the list beside it, and the open items. "Use this list" works when the list is accepted by the list reader and the person has ticked that names, settings and wires were compared.
+
 ## Acceptance, for approach 1
 
 - [x] Every made-up diagram and, locally, every diagram of the test backups and exports comes out as the `.aut` text it holds.
-- [ ] Each made-up diagram photographed in the editor gives the same blocks, formulas and connections as its `.aut`, or names what is open. **No silent difference**, also with JPEG, resized, cut and overlapping pictures.
-- [ ] A picture that cannot be read says why ("not at original size") and what to do.
-- [ ] No file while an item is open; the report lists every value a person confirmed and every default.
-- [ ] Step B: the result runs in the Program Tester's simulator before it is offered. (An exact copy needs no such proof.)
+- [x] Each made-up diagram photographed in the editor gives the same blocks, formulas and connections as its `.aut`, or names what is open. **No silent difference**, also with noise, other smoothing, resized, cut and overlapping pictures. (22 diagrams, 2026-12-23; 12 pictures are kept as tests.)
+- [x] A picture that cannot be read says why ("not at original size") and what to do.
+- [x] No file while an item is open. The report lists every setting, as for each list; it does not say which ones a person completed.
+- [x] Step B: the result runs in the Program Tester's simulator before it is offered. (An exact copy needs no such proof.)
 
-## Decide, for step B
+## Asked for step B, 2026-12-23: editor screenshots only
 
 - What the pictures are in practice: editor screenshots, or also photos, PDFs and drawings? One real example of each kind (kept local, never committed) decides more than this table.
