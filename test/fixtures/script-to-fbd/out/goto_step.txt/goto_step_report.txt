@@ -1,0 +1,32 @@
+script2fbd report - goto_step
+============================================================
+source : goto_step.txt
+checksum: added by the Menta editor when you save the program (File > Save)
+
+INPUTS (bind manually in EBO):
+  BI  A                      <- script in "A"
+  BI  B                      <- script in "B"
+OUTPUTS (bind manually in EBO):
+  BO  Q                      -> script out "Q"
+
+HOW TO LOAD IN EBO (tested on site): 1) WorkStation: create a NEW Function Block Program named "goto_step";
+  2) right-click it > Edit; 3) in the editor File > Open > "goto_step.aut" (next to this report); 4) File > Save, close;
+  5) bind the inputs/outputs below. EBO compiles on Save, so the program runs. (Importing the FBP_ XML alone
+  gives a program without compiled code - Compilation valid = False - which the server does not run.)
+  Test by forcing INPUTS only - a forced output keeps the forced value and hides the result.
+
+FORM: EXACT line-by-line translation  (simplified form not possible: simplified diagram differed from the script on scan 130 (Q: script 0, diagram 1))
+LINES / STATES: 2  (labels + Goto -> state number held in XPI + DELI block "Line")
+  state 0: line "l1"
+  state 1: line "l2"
+
+EXPRESSIONS:
+  Q                      = latch (changes in the same scan as the script; set = (A!=0)&a&!b, reset = A=0): (A!=0)&(!b|c)&(d|c)   [A=Line, b=B, c=Q(prev scan), d=A]
+  Line(next)             = A=0?b&!c:(!b|c?0:1)   [A=Line, b=A, c=B]
+
+VERIFICATION: script interpreter vs. generated block diagram, 3000 random scans (incl. every limit value +/-): IDENTICAL outputs
+
+ASSUMPTIONS: FlowType Looping (a line repeats until Goto); Wait N holds the line N seconds (DELAY block).
+Not proven on a controller (the script engine and the diagram may differ): MOD of negative or fractional values,
+MOD 0 and division by 0 (taken as 0), SQRT/LN/LOG outside their range (taken as 0), and whether Wait N counts
+from the scan that reaches the Wait or the scan after it (taken as the scan after). See RULEBOOK section 12.

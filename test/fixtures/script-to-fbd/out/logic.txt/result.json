@@ -1,0 +1,11 @@
+{
+  "functions": [],
+  "programs": [
+    {
+      "name": "logic",
+      "key": "logic",
+      "form": "simple",
+      "mismatches": []
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readDiagram, readNotes } from "../src/tools/program-tester/diagram.js";
+import { readFileSync, readdirSync } from "node:fs";
+import { readDiagram, readNotes, readSheet } from "../src/tools/program-tester/diagram.js";
 import { draw, route } from "../src/tools/program-tester/drawing.js";
+import { wordsOf } from "../src/tools/program-tester/describe.js";
 import { explain } from "../src/tools/program-tester/explain.js";
 import { readPrograms } from "../src/tools/program-tester/programs.js";
 import { compileFormula } from "../src/tools/program-tester/formula.js";
@@ -217,6 +219,35 @@ test("SR: the output follows in the next cycle; set and reset together toggle", 
   assert.deepEqual(series(two("SR", "(1)"), { A: [0, 0], B: [1, 0] }), [1, 0]);
 });
 
+test("RAMP: starts at 0 and follows its input one cycle later, at most the increment per second", () => {
+  const ramp = (increment) => ({ 1: ["RI", "A", "()"], 2: ["RAMP", "", `(${increment})`, 1], 3: ["RO", "OUT", "()", 2] });
+  const cycles = [0, 1, 2, 4, 5, 6, 15, 16]; // read in the simulation of the Menta editor
+  const at = (increment, input, cycle) => {
+    const values = series(ramp(increment), { A: Array.from({ length: 17 }, (_, i) => input(i)) }, cycle);
+    return cycles.map((i) => values[i]);
+  };
+  const step = (i) => (i < 4 ? 30 : i < 14 ? 100 : 35);
+  assert.deepEqual(at(7, step), [0, 7, 14, 28, 35, 42, 91, 84]);
+  assert.deepEqual(at(-7, step), [0, 7, 14, 28, 35, 42, 91, 84], "the sign of the increment does not count");
+  assert.deepEqual(at(7, step, 0.5), [0, 3.5, 7, 14, 17.5, 21, 45.5, 42]);
+  assert.deepEqual(
+    at(3, (i) => -5 * i),
+    [0, 0, -3, -9, -12, -15, -42, -45],
+  );
+  assert.deepEqual(
+    at(7, (i) => (i < 1 ? 80 : 20)),
+    [0, 7, 14, 20, 20, 20, 20, 20],
+  );
+  assert.deepEqual(at(0, step), [0, 0, 0, 0, 0, 0, 0, 0]);
+});
+
+test("RAMP is explained in plain words", () => {
+  const p = program({ 1: ["RI", "A", "()"], 2: ["RAMP", "", "(1)", 1], 3: ["RO", "OUT", "()", 2] });
+  const { label, text } = explain(p, createSimulator(p), 2);
+  assert.match(`${label} ${text}`, /Ramp.*at most 1 per second/);
+  assert.match(wordsOf(p.diagram, 3), /^A, changing by at most 1 per second$/);
+});
+
 test("a latch that reads its own output is not a loop", () => {
   const latch = {
     1: ["BI", "A", "()"],
@@ -402,6 +433,114 @@ test("outputs and unknown names cannot be forced", () => {
   assert.throws(() => sim.force({ A: NaN }), /number/);
   sim.run(0);
   assert.match(sim.read("OUT").reason, /no saved value/, "nothing is forced when one name is wrong");
+});
+
+// ---------------- compared with the Menta editor ----------------
+// test/fixtures/menta-editor: made-up diagrams with every value that the simulation of the Menta editor 7.1
+// showed for their named blocks, cycle by cycle (null = not read). It shows six digits.
+const EDITOR = "test/fixtures/menta-editor";
+for (const file of readdirSync(EDITOR))
+  for (const { cycle, steps, diagram: lines, values } of JSON.parse(readFileSync(`${EDITOR}/${file}`, "utf8")))
+    test(`${file}, cycle ${cycle} s: every value as in the simulation of the Menta editor`, () => {
+      const text = lines.join("\r\n");
+      const diagram = readDiagram(text);
+      const sim = createSimulator({ kind: "Function Block", cycle, diagram, values: new Map() });
+      const ids = new Map([...diagram.values()].filter((b) => b.name).map((b) => [b.name, b.id]));
+      const constant = (name) => Number(new RegExp(`^${name}~([^~]*)~`, "m").exec(text)?.[1]);
+      let compared = 0;
+      for (let at = 0; at <= steps.at(-1); at++) {
+        sim.step();
+        const i = steps.indexOf(at);
+        if (i < 0) continue;
+        for (const [name, seen] of Object.entries(values)) {
+          const want = seen[i];
+          if (want === null) continue;
+          const got = ids.has(name) ? sim.block(ids.get(name)) : constant(name);
+          assert.ok(Math.abs(got - want) <= 2e-4 + 2e-5 * Math.abs(want), `${name} in cycle ${at}: ${got}, the editor shows ${want}`);
+          compared++;
+        }
+      }
+      assert.ok(compared > 15);
+    });
+
+test("a setting may be the name of a constant; the value saved in the backup counts", () => {
+  const text = aut({ 1: ["BI", "A", "()"], 2: ["DELAY", "", "(start_Wait,0)", 1], 3: ["BO", "OUT", "()", 2] });
+  const withConstant = text.replace("[Const]\r\n{\r\n", "[Const]\r\n{\r\nStart_Wait~4~'s'~1~1~''\r\n");
+  assert.equal(readDiagram(withConstant).get(2).param, "4,0");
+  assert.match(readDiagram(withConstant).get(2).constants, /start_Wait = 4/);
+  assert.equal(readDiagram(withConstant, { saved: (name) => (name === "Start_Wait" ? 9 : null) }).get(2).param, "9,0");
+  const p = { kind: "Function Block", cycle: 1, diagram: readDiagram(text), values: new Map() };
+  const sim = createSimulator(p);
+  sim.force({ A: 1 });
+  sim.run(0);
+  assert.match(sim.read("OUT").reason, /setting \(start_Wait,0\)/, "a constant that is not in the file is never guessed");
+});
+
+test("a negative time of a PIDP is refused: the editor and its help do not say what it means", () => {
+  const pins = { mv: 20, sp: 22, mode: 1, g: 2, ti: -5, td: 0, dz: 0, ts: 0 };
+  const blocks = Object.fromEntries(Object.values(pins).map((v, i) => [i + 1, [i === 2 ? "PVI" : "PVR", "", `(${v})`]]));
+  Object.assign(blocks, { 9: ["PIDP", "", "(1,0,100,0)", 1, 2, 3, 4, 5, 6, 7, 8], 10: ["RO", "OUT", "()", 9] });
+  const sim = createSimulator(program(blocks));
+  sim.run(2);
+  assert.match(sim.read("OUT").reason, /PIDP.*negative/);
+});
+
+// ---------------- diagrams as exports hold them ----------------
+const page = (...lines) => ["[Aut]", "#0,11,5", "{100,80", ...lines, ":12345", "}", "[Const]"].join("\r\n");
+const block = (id, type, name, param, x, y) => `#${id} "${name}" [${x},${y},0,1] '','' = ${type} ${param}`;
+const MACRO = page(
+  block(1, "BI", "Run", "()", 5, 10),
+  block(2, "HFB", "Pump", "{}", 40, 10),
+  "{",
+  block(1, "HFDI", "In", "()", 5, 5),
+  block(3, "HFDO", "Out", "()", 50, 5),
+  block(4, "HFDO", "Off", "()", 50, 25),
+  block(5, "NOT", "", "()", 30, 25),
+  ">1:0 = {{3,0}{20,6;20,27;5,0}}",
+  ">5:0 = {{4,0}}",
+  "}",
+  block(3, "BO", "Cmd", "()", 90, 10),
+  block(4, "BO", "Alarm", "()", 90, 30),
+  ">1:0 = {{2,0}}",
+  ">2:0 = {{3,0}}",
+  ">2:1 = {{70,20;70,34;4,0}}",
+);
+
+test("a loose line on the sheet connects nothing and is no error", () => {
+  const d = readDiagram(page(block(1, "BI", "A", "()", 5, 5), block(2, "BO", "B", "()", 50, 5), ">1:0 = {{2,0}}", ">0 = 7,3,N {{102,3.}}"));
+  assert.deepEqual(d.get(2).inputs, [1]);
+  assert.throws(() => readDiagram(page(block(1, "BO", "B", "()", 5, 5), ">0 = 7,3,N {{102,3;1,0}}")), /wire/, "it ends on a block");
+});
+
+test("a macro block has a page of its own that starts again at block 1: never mixed up", () => {
+  const flat = readDiagram(MACRO);
+  assert.deepEqual(
+    [...flat.values()].map((b) => [b.id, b.type, b.name, b.inputs]),
+    [
+      [1, "BI", "Run", []],
+      [3, "BO", "Cmd", [1]],
+      [4, "BO", "Alarm", [2005]],
+      [2005, "NOT", "", [1]],
+    ],
+    "its blocks belong to the program: block 5 in macro block 2 is 2005",
+  );
+  const one = block(1, "BI", "A", "()", 5, 5);
+  assert.throws(() => readDiagram(page(one, one)), /Block 1 is there twice/);
+  const { diagram, pages } = readSheet(MACRO);
+  assert.deepEqual(
+    pages.map((x) => [x.title, [...x.blocks.values()].map((b) => b.type).join(" ")]),
+    [
+      ["", "BI HFB BO BO"],
+      ["Pump", "HFDI HFDO HFDO NOT"],
+    ],
+  );
+  const { svg } = draw({ name: "x", diagram, pages });
+  assert.equal(svg.match(/class="pt-wire"/g).length, 6);
+  assert.ok(!svg.includes("NaN"));
+  assert.match(svg, />Pump</, "the page of the macro has its name above it");
+  const shown = [...svg.matchAll(/data-block="(\d+)"/g)].map((m) => Number(m[1]));
+  assert.ok(shown.every((id) => diagram.has(id)));
+  assert.equal(shown.filter((id) => id === 1).length, 4, "Run, the macro, its input and its first output show one value");
 });
 
 // ---------------- programs of a backup ----------------
@@ -767,4 +906,71 @@ test("explain a script array: its values, the line that set it last, and that an
   assert.deepEqual(explain(p, sim, "OUT").sources, [{ item: "V", pin: "" }]);
   const v = explain(p, sim, "V");
   assert.deepEqual([v.kind, v.value, v.text, v.sources], ["Variable", "3 values: 0, 3, 0", "V[2] = A", [{ item: "A", pin: "" }]]);
+});
+
+test("Select Case runs the first Case that matches, as the If chain it is", () => {
+  const code = `${IO}Select Case A
+Case 0
+  OUT = 1
+Case 1, 2
+  If B = 1 Then
+    OUT = 21
+  Else
+    OUT = 20
+  Endif
+Case 3 To 5, 9
+  OUT = 3
+Case Is > (B + 6)
+  OUT = 4
+Case Else
+  OUT = 5
+End Select
+OUT = OUT + 100`;
+  const at = (A, B = 0) => result(code, { A, B }).value;
+  assert.deepEqual(
+    [0, 1, 2, 3, 4.5, 5, 9, 7, 6, -1].map((A) => at(A)),
+    [101, 120, 120, 103, 103, 103, 103, 104, 105, 105],
+  );
+  assert.equal(at(2, 1), 121);
+  assert.equal(at(7, 1), 105);
+  assert.equal(result(`${IO}OUT = 7\nSelect Case A\nCase 1\nOUT = 1\nEnd Select`, { A: 2, B: 0 }).value, 7, "no Case matches");
+});
+
+test("a Case with a function in a function is split at the right commas", () => {
+  const code = `${IO}Select Case A\nCase Maximum(1, Maximum(2, 3)), 5\nOUT = 1\nCase Else\nOUT = 2\nEnd Select`;
+  assert.deepEqual(
+    [1, 3, 5].map((A) => result(code, { A, B: 0 }).value),
+    [2, 1, 1],
+  );
+});
+
+test("Select Case that is not written correctly is refused with its line", () => {
+  const refused = (lines, why) => assert.throws(() => result(IO + lines, { A: 1, B: 0 }), why);
+  refused("Select Case A\nOUT = 1\nCase 1\nEnd Select", /before the first Case/);
+  refused("Select Case A\nIf B = 1 Then OUT = 1\nCase 1\nOUT = 1\nEnd Select", /before the first Case/);
+  refused("Select Case A\nCase Else\nOUT = 1\nCase 1\nOUT = 2\nEnd Select", /Case after Case Else/);
+  refused("Select Case A\nCase 1\nOUT = 1\nEndif", /Endif without If/);
+  refused("Select Case A\nCase 1\nOUT = 1\nElse\nOUT = 2\nEnd Select", /Else without If/);
+  refused("If A = 1 Then\nCase 1\nOUT = 1\nEndif", /Case without Select Case/);
+  refused("If A = 1 Then\nOUT = 1\nEnd Select", /End Select without Select Case/);
+  refused("Select Case A\nCase 1\nOUT = 1", /Select Case without End Select/);
+});
+
+test("Turn takes On or Off before or after the names", () => {
+  assert.equal(result(`${IO}Turn OUT On`, { A: 0, B: 0 }).value, 1);
+  assert.equal(result(`${IO}OUT = 5\nTurn OUT Off`, { A: 0, B: 0 }).value, 0);
+});
+
+test("waitFromNext counts a Wait from the cycle after it is reached", () => {
+  const cycles = (options) => {
+    const sim = createSimulator(script(`${IO}Wait 3\nOUT = 1`), { fresh: true, ...options });
+    sim.force({ A: 0, B: 0 });
+    let n = 0;
+    while (sim.read("OUT").value !== 1 && n < 10) {
+      sim.step();
+      n++;
+    }
+    return n;
+  };
+  assert.deepEqual([cycles({}), cycles({ waitFromNext: true })], [4, 5]);
 });

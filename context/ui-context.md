@@ -61,7 +61,7 @@ Own components in `assets/css/components.css` (no third-party UI kit). Reuse bef
 - `.alert` / `.alert.error`, `.empty`, `.progress`, `.skeleton`.
 - `dialog.drawer` — right-side detail panel; `.kv` before/after grid; `.code-diff`.
 
-Tool-specific classes use a short prefix: Upgrade Validator `uv-`, Binding Studio `bs-`, Program Tester `pt-`.
+Tool-specific classes use a short prefix: Upgrade Validator `uv-`, Binding Studio `bs-`, Program Tester `pt-`, Script to Function Block `sf-`.
 
 ## Layout Patterns
 

@@ -5,6 +5,7 @@ Browser-based engineering tools for Building Operation (EcoStruxure / SmartStrux
 - **Upgrade Validator**: prove an SBO → EBO upgrade lost nothing and fill in the Database Validation Check List.
 - **Binding Studio**: propose the bindings an application needs from WorkStation XML exports in one reviewed step — internal variables as the hub (fed by Modbus, IO, program outputs or any point; feeding field outputs), alarms, trend logs, program inputs, graphics, copying an old graphic's or program's bindings onto its replacement, replicating one bound unit (FCU, fan, zone) to its siblings or generating new units from it, and binding a whole new system like an already bound one in one click (**Bind automatically** with a reference system) — including names that are similar but not equal, and validate every binding in the project or in a whole server backup.
 - **Program Tester**: run the Function Block and Script programs of a server backup at your desk: force inputs, let time pass, watch the outputs and see why they have their value. **Test all programs** tests every program automatically, compares it with the backup from before the upgrade and gives an Excel report with a test sheet that returns PASS / FAIL.
+- **Script to Function Block**: convert Script programs into Function Block programs. Each one comes as a diagram ready to open in the Function Block Editor, with a report of what to bind. The diagram runs next to the script in the Program Tester's simulators first; one that differs is not given, and one that needs a person's eye says why. It also makes a program from a list of blocks written down from a drawing.
 
 > **Your backups never leave your computer.** Files are opened with JavaScript inside the browser tab. There is no upload, no server-side processing, no analytics and no third-party script (libraries are bundled in `vendor/`). The page's Content-Security-Policy blocks outgoing connections.
 
@@ -112,6 +113,7 @@ npm run vendor     # refresh vendor/ after upgrading sql.js, JSZip or ExcelJS
 | `src/tools/upgrade-validator/` | Upgrade Validator: comparison, check list, points roll-up, report, screen |
 | `src/tools/binding-studio/` | Binding Studio: export reader, planner, suggestions, audit, patcher, package, screen |
 | `src/tools/program-tester/` | Program Tester: program reader, block and script simulators, drawing, explanation, screen |
+| `src/tools/script-to-fbd/` | Script to Function Block: script reader, conversion, layout, checks, files, screen |
 | `assets/css/` | Design tokens, base styles, shared components, shell, one stylesheet per tool |
 | `assets/brand/` | Logo and icons |
 | `scripts/` | CLI, local server, Node wiring, vendoring |
@@ -134,7 +136,8 @@ The site is static files: `index.html`, `assets/`, `src/`, `vendor/`. There is n
 - Objects on other servers cannot be checked from a single-server backup; they are listed as external references.
 - Checked against SmartStruxure 1.9 and EBO 7.1 backups of AS-P / AS-P-3 servers.
 - Trend and event history databases are not compared.
-- Program Tester: plain logic gives the same values as eight real servers had saved. Function Block timers, memories and PID controllers give the same values as the simulation of the Menta editor. Script timing follows the manual and is not yet compared with a live server; such outputs say so. On the bench it tests one program at a time, starting as after a restart. Test all covers what the program's own logic can reach from its inputs and settings; it cannot know the intended sequence of operation: the Expected column of the test sheet must be checked by the engineer
+- Program Tester: plain logic gives the same values as eight real servers had saved. All Function Block blocks except `OPT` are supported and give the same values as the simulation of the Menta editor; `II`, `PI`, `TSCHI` and `ERROR` are inputs that you set. Script timing follows the manual and is not yet compared with a live server; such outputs say so. On the bench it tests one program at a time, starting as after a restart. Test all covers what the program's own logic can reach from its inputs and settings; it cannot know the intended sequence of operation: the Expected column of the test sheet must be checked by the engineer
+- Script to Function Block: the files are not loaded in the Function Block Editor (a browser cannot start it), so File > Save in the editor is the last check. A PIDA block follows the script's PID closely, not exactly. A few rules of the controller are not proven and are listed in every report. Test each converted program before it controls anything.
 - Binding Studio is verified offline on 7.1.1.132 and 7.1.2.171 exports and backups; a package, and a generated unit, must still be imported into a test WorkStation/PCT before deployment.
 
 ## Disclaimer

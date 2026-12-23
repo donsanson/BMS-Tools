@@ -1,0 +1,47 @@
+script2fbd report - functions_math
+============================================================
+source : functions_math.txt
+checksum: added by the Menta editor when you save the program (File > Save)
+
+INPUTS (bind manually in EBO):
+  RI  A                      <- script in "A"
+  RI  B                      <- script in "B"
+  RI  C                      <- script in "C"
+  RI  D                      <- script in "D"
+OUTPUTS (bind manually in EBO):
+  RO  Biggest                -> script out "Biggest"
+  RO  Mean                   -> script out "Mean"
+  RO  Rest                   -> script out "Rest"
+  RO  Root                   -> script out "Root"
+  RO  Rounded                -> script out "Rounded"
+  RO  Size                   -> script out "Size"
+  RO  Whole                  -> script out "Whole"
+
+HOW TO LOAD IN EBO (tested on site): 1) WorkStation: create a NEW Function Block Program named "functions_math";
+  2) right-click it > Edit; 3) in the editor File > Open > "functions_math.aut" (next to this report); 4) File > Save, close;
+  5) bind the inputs/outputs below. EBO compiles on Save, so the program runs. (Importing the FBP_ XML alone
+  gives a program without compiled code - Compilation valid = False - which the server does not run.)
+  Test by forcing INPUTS only - a forced output keeps the forced value and hides the result.
+
+FORM: SIMPLIFIED - the script lines/Gotos were merged into one expression per value;
+      no line-number state machine. Checked against the script (see VERIFICATION).
+
+EXPRESSIONS:
+  T1                     = A>B?A:B   [A=B, B=A]
+  T2                     = A>B?A:B   [A=C, B=T1]
+  Biggest                = A>B?A:B   [A=D, B=T2]
+  Mean                   = (A+B+C+D)/4   [A=A, B=B, C=C, D=D]
+  Rest                   = A%3   [A=A]
+  Root                   = SQRT(ABS(A))   [A=C]
+  Rounded                = A/3<0?-INT(-(A/3)+0.5):INT(A/3+0.5)   [A=A]
+  Size                   = ABS(A-B)+ABS(C-D)   [A=A, B=B, C=C, D=D]
+  Whole                  = INT(A*1.5)   [A=B]
+  (T1, T2 ... are intermediate blocks for sub-expressions that are shared or too long)
+
+VERIFICATION: script interpreter vs. generated block diagram, 600 random input changes, each held until
+  settled (incl. every limit value +/-), outputs compared on every scan: IDENTICAL outputs
+
+ASSUMPTIONS: FlowType Looping (a line repeats until Goto); Wait N holds the line N seconds (DELAY block).
+Not proven on a controller (the script engine and the diagram may differ): MOD of negative or fractional values,
+MOD 0 and division by 0 (taken as 0), SQRT/LN/LOG outside their range (taken as 0), and whether Wait N counts
+from the scan that reaches the Wait or the scan after it (taken as the scan after). See RULEBOOK section 12.

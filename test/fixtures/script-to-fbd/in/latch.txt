@@ -1,0 +1,4 @@
+Boolean Input Start, Reset
+Boolean Output Run
+If Start Then Run = On
+If Reset and not Start Then Run = Off

@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ObjectSet ExportMode="Special" Note="TypesFirst" SemanticsFilter="Special" Version="7.1.1.132">
+  <MetaInformation>
+    <ExportMode Value="Special"/>
+    <SemanticsFilter Value="None"/>
+    <RuntimeVersion Value="7.1.1.132"/>
+    <SourceVersion Value="7.1.1.132"/>
+    <ServerFullPath Value="/script2fbd"/>
+  </MetaInformation>
+  <Types>
+    <ObjectType Name            = "udt.aaaa.bbbb"
+                DisplayName     = ""
+                Description     = ""
+                Base            = "menta.Program"
+                Icon            = ""
+                Abstract        = "0"
+                Implements      = ""
+                DefaultProperty = ""
+                Version         = "1"
+                >
+      <PropertyTab Name = "BASIC">
+        <PropertyGroup Name = "STATUS">
+          <Parameter Name                  = "Complete"
+                     DisplayName           = "Compilation valid"
+                     Description           = "Tells if the program is complete and that it can be run by the server"
+                     Visibility            = "Summary"
+                     Optional              = "0"
+                     ReadOnly              = "1"
+                     Static                = "1"
+                     RTWriteable           = "0"
+                     Unique                = "No"
+                     Copy                  = "0"
+                     Nullable              = "0"
+                     ParameterFlags        = "17"
+                     >
+              <Type Configurable = "No" Value = "system.pt.Boolean"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitValue DataType="1" Value="0"/>
+          </Parameter>
+          <Parameter Name                  = "RequiredFBPEngine"
+                     DisplayName           = "Required Function Block Program engine"
+                     Description           = "Required engine version for running this Function Block Program"
+                     Visibility            = "Normal"
+                     Optional              = "0"
+                     ReadOnly              = "1"
+                     Static                = "1"
+                     RTWriteable           = "0"
+                     Unique                = "No"
+                     Copy                  = "0"
+                     Nullable              = "0"
+                     ParameterFlags        = "17"
+                     >
+              <Type Configurable = "No" Value = "system.pt.String"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitValue DataType="6" Value="3.0"/>
+          </Parameter>
+        </PropertyGroup>
+        <PropertyGroup Name = "FILE">
+          <Parameter Name                  = "AutFile"
+                     DisplayName           = "Aut file"
+                     Description           = "Function block program file"
+                     Visibility            = "Hidden"
+                     Optional              = "0"
+                     ReadOnly              = "1"
+                     Static                = "1"
+                     RTWriteable           = "0"
+                     Unique                = "No"
+                     Copy                  = "0"
+                     Nullable              = "0"
+                     ParameterFlags        = "4194321"
+                     >
+              <Type Configurable = "No" Value = "menta.AUTFile"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitValue DataType="6" Null="0">
+              <FileContents Size="1096"><![CDATA[
+[Aut]
+#0,11,5
+{261,97
+#1                                  "Enable" [10,37,0,1] '0x10001','','00000000-0000-4000-8000-000000000001' = BI (4,,0,0,.5,0,,,0,0,100,0,0,0,0,0)
+#2                                   "Setpt" [10,51,0,1] '0x10001','','00000000-0000-4000-8000-000000000002' = RI (0,3,,0,0.5,60,0,,0,0,100,0,0,0,0,0,40,0,)
+#3                                  "Supply" [10,69,0,1] '0x10001','','00000000-0000-4000-8000-000000000003' = RI (0,3,,0,0.5,60,0,,0,0,100,0,0,0,0,0,40,0,)
+#4                                    "Int1" [127,72,0,0] '0x10001','','00000000-0000-4000-8000-000000000005' = XPR {a?((B>1)|(B<0)?C-@(D-E):C):0}
+#5                                        "" [175,51,0,0] '0x10001','','00000000-0000-4000-8000-000000000006' = XPR {a?(0>B?0:B)*100:0}
+#6                               "Int1_Prev" [175,74,0,4] '0x10001','','00000000-0000-4000-8000-000000000007' = DELR (0)
+#7                                      "T1" [78,69,0,0] '0x10001','','00000000-0000-4000-8000-000000000008' = XPR {0.1*(A-B)+0.01*C}
+#8                                      "T2" [47,58,0,0] '0x10001','','00000000-0000-4000-8000-000000000009' = XPR {A+(B-C)}
+#9                                      "T3" [127,54,0,0] '0x10001','','00000000-0000-4000-8000-000000000010' = XPR {1<A?1:A}
+#10                                  "Valve" [223,53,0,1] '0x10001','','00000000-0000-4000-8000-000000000011' = RO ()
+#11                                       "" [8,5,0,0] '0x10001','' = COMENT {Arial,-13,700,0,0,0,0,0,0 :Program Description: Heating Loop@@Converted from script program by script2fbd@@Revision: Rev 0.0@},0
+>1:0 = {{41,41{123,41;123,74;4,0}{166,41;166,54;5,0}}}
+>2:0 = {{38,57{38,82;120,82;120,83;4,3}{38,71;7,0}{38,64;8,1}}}
+>3:0 = {{35,75{35,83;111,83;111,86;4,4}{7,1}{35,68;8,2}}}
+>4:0 = {{6,0}}
+>5:0 = {{10,0}}
+>6:0 = {{215,80;215,46;35,46;35,60;8,0}}
+>7:0 = {{117,75{117,77;4,1}{117,60;9,0}}}
+>8:0 = {{71,64{114,64;114,80;4,2}{71,79;7,2}}}
+>9:0 = {{5,1}}
+>10:0 = {{237,57.}}
+}
+[Const]
+{
+}
+[InitialBindings]
+{
+}
+[Ral]
+"",""
+~""
+#2/1/2026-0:0:0
+$2/1/2026
+ 
+1,1000
+[Entr]
+{
+$"Enable",0,1,1,0,0,1,0
+@"Setpt",0,1,1,0,1,0,0,0,0,0,0
+@"Supply",0,1,1,0,1,0,0,0,0,0,0
+}
+[Dev]
+{
+,TAC Xenta 700,3.7,,0,1,0
+}
+[Print]
+10,10,10,10,31,@
+[Fin]
+
+]]>
+              </FileContents>
+            </InitValue>
+          </Parameter>
+          <Parameter Name                  = "BinFile"
+                     DisplayName           = "Binary function block program file"
+                     Description           = "Binary function block program file"
+                     Visibility            = "Hidden"
+                     Optional              = "0"
+                     ReadOnly              = "1"
+                     Static                = "1"
+                     RTWriteable           = "0"
+                     Unique                = "No"
+                     Copy                  = "0"
+                     Nullable              = "0"
+                     ParameterFlags        = "4194321"
+                     >
+              <Type Configurable = "No" Value = "menta.BinaryMentaFile"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitValue DataType="6" Null="0">
+              <FileContents Size="28"><![CDATA[
+
+]]>
+              </FileContents>
+            </InitValue>
+          </Parameter>
+          <Parameter Name                  = "MappingFile"
+                     DisplayName           = "Mapping file"
+                     Description           = "Mapping"
+                     Visibility            = "Hidden"
+                     Optional              = "0"
+                     ReadOnly              = "1"
+                     Static                = "1"
+                     RTWriteable           = "0"
+                     Unique                = "No"
+                     Copy                  = "0"
+                     Nullable              = "0"
+                     ParameterFlags        = "4194321"
+                     >
+              <Type Configurable = "No" Value = "menta.MappingFile"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitValue DataType="6" Null="0">
+              <FileContents Size="424"><![CDATA[
+<mapping><block CodIndex="1" OrderIndex="0" AutIndex="1" Backup="0" Name="Enable" ObjectId="00000000-0000-4000-8000-000000000001" Public="1" DataType="BINARY" Direction="IN" /><block CodIndex="2" OrderIndex="1" AutIndex="2" Backup="0" Name="Setpt" ObjectId="00000000-0000-4000-8000-000000000002" Public="1" DataType="REAL" Direction="IN" /><block CodIndex="3" OrderIndex="2" AutIndex="3" Backup="0" Name="Supply" ObjectId="00000000-0000-4000-8000-000000000003" Public="1" DataType="REAL" Direction="IN" /><block CodIndex="4" AutIndex="4" Backup="0" Name="00000000-0000-4000-8000-000000000005" ObjectId="00000000-0000-4000-8000-000000000005" Public="0" DataType="REAL" /><block CodIndex="5" AutIndex="5" Backup="0" Name="00000000-0000-4000-8000-000000000006" ObjectId="00000000-0000-4000-8000-000000000006" Public="0" DataType="REAL" /><block CodIndex="6" AutIndex="6" Backup="1" Name="00000000-0000-4000-8000-000000000007" ObjectId="00000000-0000-4000-8000-000000000007" Public="0" DataType="REAL" /><block CodIndex="7" AutIndex="7" Backup="0" Name="00000000-0000-4000-8000-000000000008" ObjectId="00000000-0000-4000-8000-000000000008" Public="0" DataType="REAL" /><block CodIndex="8" AutIndex="8" Backup="0" Name="00000000-0000-4000-8000-000000000009" ObjectId="00000000-0000-4000-8000-000000000009" Public="0" DataType="REAL" /><block CodIndex="9" AutIndex="9" Backup="0" Name="00000000-0000-4000-8000-000000000010" ObjectId="00000000-0000-4000-8000-000000000010" Public="0" DataType="REAL" /><block CodIndex="10" OrderIndex="3" AutIndex="10" Backup="0" Name="Valve" ObjectId="00000000-0000-4000-8000-000000000011" Public="1" DataType="REAL" Direction="OUT" /><constants /></mapping>
+]]>
+              </FileContents>
+            </InitValue>
+          </Parameter>
+        </PropertyGroup>
+      </PropertyTab>
+      <PropertyTab Name = "Inputs">
+        <PropertyGroup Name = "Inputs">
+          <Variable Name                  = "Enable"
+                    DisplayName           = "Enable"
+                    Description           = ""
+                    Visibility            = "Normal"
+                    Optional              = "0"
+                    VariableReference     = "Application"
+                    ReadOnly              = "0"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "133132"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Boolean"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "1">
+                <ReadOnly    Configurable = "No" Value = "0"/>
+                <RetainLevel Configurable = "No" Value = "ColdStart"/>
+                <Forceable   Configurable = "No" Value = "1"/>
+                <InitValue   DataType = "1" Null="1"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "Setpt"
+                    DisplayName           = "Setpt"
+                    Description           = ""
+                    Visibility            = "Normal"
+                    Optional              = "0"
+                    VariableReference     = "Application"
+                    ReadOnly              = "0"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "133132"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "1">
+                <ReadOnly    Configurable = "No" Value = "0"/>
+                <RetainLevel Configurable = "No" Value = "ColdStart"/>
+                <Forceable   Configurable = "No" Value = "1"/>
+                <InitValue   DataType = "5" Null="1"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "Supply"
+                    DisplayName           = "Supply"
+                    Description           = ""
+                    Visibility            = "Normal"
+                    Optional              = "0"
+                    VariableReference     = "Application"
+                    ReadOnly              = "0"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "133132"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "1">
+                <ReadOnly    Configurable = "No" Value = "0"/>
+                <RetainLevel Configurable = "No" Value = "ColdStart"/>
+                <Forceable   Configurable = "No" Value = "1"/>
+                <InitValue   DataType = "5" Null="1"/>
+              </Runtime>
+          </Variable>
+        </PropertyGroup>
+      </PropertyTab>
+      <PropertyTab Name = "Public Signals">
+        <PropertyGroup Name = "Public Signals">
+          <Variable Name                  = "Enable_FBValue"
+                    DisplayName           = "Enable_FBValue"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Boolean"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "1" Value="0"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "Setpt_FBValue"
+                    DisplayName           = "Setpt_FBValue"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "Supply_FBValue"
+                    DisplayName           = "Supply_FBValue"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "00000000-0000-4000-8000-000000000005"
+                    DisplayName           = "Int1"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "00000000-0000-4000-8000-000000000006"
+                    DisplayName           = ""
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "00000000-0000-4000-8000-000000000007"
+                    DisplayName           = "Int1_Prev"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "00000000-0000-4000-8000-000000000008"
+                    DisplayName           = "T1"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "00000000-0000-4000-8000-000000000009"
+                    DisplayName           = "T2"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "00000000-0000-4000-8000-000000000010"
+                    DisplayName           = "T3"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+          <Variable Name                  = "Valve_FBValue"
+                    DisplayName           = "Valve_FBValue"
+                    Description           = ""
+                    Visibility            = "Hidden"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Sys"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "4109"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "0">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "No"/>
+                <Forceable   Configurable = "No" Value = "0"/>
+                <InitValue   DataType = "5" Value="0x0000000000000000"/>
+              </Runtime>
+          </Variable>
+        </PropertyGroup>
+      </PropertyTab>
+      <PropertyTab Name = "Outputs">
+        <PropertyGroup Name = "Outputs">
+          <Variable Name                  = "Valve"
+                    DisplayName           = "Valve"
+                    Description           = ""
+                    Visibility            = "Normal"
+                    Optional              = "0"
+                    VariableReference     = "No"
+                    ReadOnly              = "1"
+                    Static                = "0"
+                    Scope                 = "Srv"
+                    Copy                  = "1"
+                    Nullable              = "1"
+                    ObjectFilter          = ""
+                    ParameterFlags        = "137229"
+                    >
+              <Type Configurable = "No" Value = "system.pt.Double"/>
+              <Unit Configurable = "No" Value = "0x10001"/>
+              <InitReference/>
+              <Runtime Nullable = "1">
+                <ReadOnly    Configurable = "No" Value = "1"/>
+                <RetainLevel Configurable = "No" Value = "ColdStart"/>
+                <Forceable   Configurable = "No" Value = "1"/>
+                <InitValue   DataType = "5" Null="1"/>
+              </Runtime>
+          </Variable>
+        </PropertyGroup>
+      </PropertyTab>
+
+
+    </ObjectType>
+
+  </Types>
+<ExportedObjects>
+  <OI NAME="Heating Loop" TYPE="udt.aaaa.bbbb">
+    <PI Name="Valve" Value="0"/>
+    <PI Name="Enabled" Value="1"/>
+    <PI Name="Task">
+      <Reference DeltaFilter="0" Locked="1" Object="~/System/Tasks/Task 3" Retransmit="0" TransferRate="10"/>
+    </PI>
+  </OI>
+</ExportedObjects>
+
+</ObjectSet>

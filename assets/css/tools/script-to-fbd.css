@@ -1,0 +1,266 @@
+/* Script to Function Block screen: exports in, results with their proof, one program in the drawer. */
+.sf-inputs {
+  display: grid;
+  gap: var(--s-5);
+}
+.sf-drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-1);
+  padding: var(--s-8) var(--s-5);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  color: var(--ink-500);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+}
+.sf-drop .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-bottom: var(--s-1);
+  color: var(--brand-500);
+}
+.sf-drop strong {
+  color: var(--ink-900);
+  font-weight: 600;
+}
+.sf-drop small {
+  font-size: var(--text-sm);
+}
+.sf-drop:hover,
+.sf-drop.is-over {
+  border-color: var(--brand-500);
+  background: var(--brand-50);
+}
+.sf-drop.is-over {
+  border-style: solid;
+}
+.sf-drop:focus-within {
+  border-color: var(--brand-500);
+  box-shadow: var(--focus);
+}
+.sf-drop.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.sf-list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+.sf-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+.sf-list ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 0 var(--s-4);
+  max-height: 14rem;
+  margin: 0;
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+  overflow: auto;
+  list-style: none;
+}
+.sf-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.sf-list li > .icon {
+  flex: none;
+  color: var(--ink-500);
+}
+.sf-list li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5) var(--s-8);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.sf-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--s-4) var(--s-6);
+  flex: 1 1 36rem;
+}
+.sf-actions {
+  display: grid;
+  justify-items: end;
+  gap: var(--s-2);
+}
+.sf-status {
+  min-height: 1.3em;
+  color: var(--ink-500);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+.sf-status.is-error {
+  color: var(--nok-fg);
+  font-weight: 600;
+}
+
+/* ---------- results ---------- */
+#sf-results {
+  scroll-margin-top: 5rem; /* below the header that stays in place */
+}
+#sf-res-h:focus {
+  outline: none;
+}
+.sf-table td {
+  vertical-align: top;
+}
+.sf-table small {
+  display: block;
+  color: var(--ink-500);
+  overflow-wrap: anywhere;
+}
+.sf-table .sf-pick {
+  width: 2.5rem;
+  padding-right: 0;
+}
+.sf-pick input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--brand-700);
+}
+.sf-left {
+  margin: 0 1.25rem 1rem;
+}
+.sf-table td:nth-child(2) {
+  min-width: 11rem;
+}
+.sf-table td:nth-child(4) {
+  min-width: 7rem;
+}
+.sf-table .sf-details {
+  min-width: 18rem;
+  overflow-wrap: anywhere;
+}
+.sf-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-700);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.sf-open:hover {
+  color: var(--brand-800);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.sf-open:focus-visible,
+.sf-canvas:focus-visible,
+.sf-report:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus);
+}
+
+/* ---------- how to load ---------- */
+.sf-how {
+  display: grid;
+  gap: var(--s-5);
+}
+.sf-how ol,
+.sf-how ul {
+  display: grid;
+  gap: var(--s-2);
+  max-width: 70ch;
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+.sf-how p {
+  max-width: 70ch;
+  margin: 0;
+}
+.sf-example {
+  margin: 0;
+  padding: var(--s-4);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+.sf-example:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---------- one program ---------- */
+dialog.drawer.sf-drawer {
+  width: min(1100px, 100vw);
+}
+.sf-drawer .drawer-body > * {
+  min-width: 0;
+}
+.sf-summary,
+.sf-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.sf-files .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sf-canvas,
+.sf-report {
+  max-height: 60vh;
+  margin: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.sf-canvas .pt-block {
+  cursor: default;
+}
+.sf-report {
+  max-height: none;
+  padding: var(--s-4);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  .sf-actions {
+    justify-items: stretch;
+    width: 100%;
+  }
+  .sf-status {
+    text-align: left;
+  }
+}
+
+/* a result is one word: never break inside it on a narrow screen */
+#sf-table .stamp {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}

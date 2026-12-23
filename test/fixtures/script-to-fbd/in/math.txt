@@ -1,0 +1,4 @@
+Numeric Input X, Y
+Numeric Output Z, W
+Z = Abs(X - Y) + Round(X / 3)
+If X <> Y Then W = Int(X) Else W = 0 - Y

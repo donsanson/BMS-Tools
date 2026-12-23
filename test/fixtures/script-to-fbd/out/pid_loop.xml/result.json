@@ -1,0 +1,11 @@
+{
+  "functions": ["pidcalc"],
+  "programs": [
+    {
+      "name": "Heating Loop",
+      "key": "HeatingLoop",
+      "form": "pid",
+      "mismatches": []
+    }
+  ]
+}

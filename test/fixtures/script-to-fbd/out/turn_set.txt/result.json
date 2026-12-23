@@ -1,0 +1,11 @@
+{
+  "functions": [],
+  "programs": [
+    {
+      "name": "turn_set",
+      "key": "turnset",
+      "form": "simple",
+      "mismatches": []
+    }
+  ]
+}

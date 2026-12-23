@@ -1683,7 +1683,7 @@ test("plain words: a block with memory or time inside another is said short", ()
     one({ 1: ["BI", "A", "()"], 2: ["BI", "B", "()"], 3: ["XPB", "", "{A?0:!B}", 1, 2], 4: ["BO", "OUT", "()", 3] }),
     "Off when A is On, else B is Off",
   );
-  assert.equal(one({ 1: ["RI", "T", "()"], 2: ["II", "", "(0,3,,0)", 1], 3: ["RO", "OUT", "()", 2] }), "block 2 (II)");
+  assert.equal(one({ 1: ["RI", "T", "()"], 2: ["OPT", "", "(2)", 1], 3: ["RO", "OUT", "()", 2] }), "block 2 (OPT)");
   assert.equal(
     one({
       1: ["RI", "V", "()"],

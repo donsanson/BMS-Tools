@@ -1,0 +1,17 @@
+{
+  "functions": ["band", "clamp"],
+  "programs": [
+    {
+      "name": "Cooling",
+      "key": "Cooling",
+      "form": "simple",
+      "mismatches": []
+    },
+    {
+      "name": "Cooling 2",
+      "key": "Cooling2",
+      "form": "simple",
+      "mismatches": []
+    }
+  ]
+}

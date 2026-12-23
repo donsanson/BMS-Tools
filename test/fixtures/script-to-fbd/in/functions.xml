@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ObjectSet ExportMode="Standard" Version="7.1.1.132">
+<Types>
+<ObjectType Name="udt.fxband" DisplayName="" Base="script.Function" Version="1">
+<PropertyTab Name="BASIC"><PropertyGroup Name="CODE"><Parameter Name="Code"><InitValue DataType="6">&lt;Code Version="1"&gt;JyBCYW5kOiBzd2l0Y2ggb24gYWJvdmUgT25BdCwgb2ZmIGJlbG93IE9mZkF0LCBob2xkIGluIGJldHdlZW4NCkFyZyAxIFZhbHVlDQpBcmcgMiBPZmZBdA0KQXJnIDMgT25BdA0KQXJnIDQgU3RhdCAnIEN1cnJlbnQgc3RhdHVzIG9mIG9iamVjdCBjYWxsaW5nIGZ1bmN0aW9uDQpJZiBPbkF0ID4gT2ZmQXQgVGhlbg0KICBJZiBWYWx1ZSA+PSBPbkF0IFRoZW4gUmV0dXJuIDENCiAgSWYgVmFsdWUgPD0gT2ZmQXQgVGhlbiBSZXR1cm4gMA0KRWxzZQ0KICBJZiBWYWx1ZSA8PSBPbkF0IFRoZW4gUmV0dXJuIDENCiAgSWYgVmFsdWUgPj0gT2ZmQXQgVGhlbiBSZXR1cm4gMA0KRW5kaWYNClJldHVybiBTdGF0DQo=&lt;/Code&gt;</InitValue></Parameter></PropertyGroup></PropertyTab>
+
+</ObjectType>
+<ObjectType Name="udt.fxclamp" DisplayName="" Base="script.Function" Version="1">
+<PropertyTab Name="BASIC"><PropertyGroup Name="CODE"><Parameter Name="Code"><InitValue DataType="6">&lt;Code Version="1"&gt;QXJnIDEgWA0KQXJnIDIgTG8NCkFyZyAzIEhpDQpJZiBYIDwgTG8gVGhlbiBYID0gTG8NCklmIFggPiBIaSBUaGVuIFggPSBIaQ0KUmV0dXJuIFgNCg==&lt;/Code&gt;</InitValue></Parameter></PropertyGroup></PropertyTab>
+
+</ObjectType>
+<ObjectType Name="udt.fxprog" DisplayName="" Base="script.Program" Version="1">
+<PropertyTab Name="BASIC"><PropertyGroup Name="CODE"><Parameter Name="Code"><InitValue DataType="6">&lt;Code Version="1"&gt;TnVtZXJpYyBJbnB1dCBUZW1wLCBMb3csIEhpZ2gNCkJvb2xlYW4gSW5wdXQgQ29vbFN0YXQNCkJvb2xlYW4gT3V0cHV0IENvb2wNCk51bWVyaWMgT3V0cHV0IExpbWl0ZWQsIERvdWJsZWQNCkZ1bmN0aW9uIEJhbmQsIENsYW1wDQpDb29sID0gQmFuZChUZW1wLCAyMiwgMjQsIENvb2xTdGF0KQ0KTGltaXRlZCA9IFRlbXANCkRvdWJsZWQgPSBDbGFtcChMaW1pdGVkLCBMb3csIEhpZ2gpICogMg0K&lt;/Code&gt;</InitValue></Parameter></PropertyGroup></PropertyTab>
+<PropertyTab Name="InVarTab"><Variable Name="Temp" DisplayName="Temp"><Type Configurable="No" Value="system.pt.Double"/></Variable><Variable Name="Low" DisplayName="Low"><Type Configurable="No" Value="system.pt.Double"/></Variable><Variable Name="High" DisplayName="High"><Type Configurable="No" Value="system.pt.Double"/></Variable><Variable Name="CoolStat" DisplayName="CoolStat"><Type Configurable="No" Value="system.pt.Boolean"/></Variable></PropertyTab><PropertyTab Name="OutVarTab"><Variable Name="Cool" DisplayName="Cool"><Type Configurable="No" Value="system.pt.Boolean"/></Variable><Variable Name="Limited" DisplayName="Limited"><Type Configurable="No" Value="system.pt.Double"/></Variable><Variable Name="Doubled" DisplayName="Doubled"><Type Configurable="No" Value="system.pt.Double"/></Variable></PropertyTab>
+</ObjectType>
+</Types>
+<ExportedObjects>
+<OI NAME="Band" TYPE="udt.fxband"/>
+<OI NAME="Clamp" TYPE="udt.fxclamp"/>
+<OI NAME="Cooling" DESCR="Made-up cooling demand" TYPE="udt.fxprog"/>
+<OI NAME="Cooling 2" TYPE="udt.fxprog"/>
+</ExportedObjects>
+</ObjectSet>

@@ -1,0 +1,8 @@
+Numeric Input Start, Stop
+Numeric Output Motor
+Idle:
+  Motor = Off
+  If Start and not Stop Then Goto Running
+Running:
+  Motor = On
+  If Stop Then Goto Idle

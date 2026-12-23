@@ -1,0 +1,9 @@
+Numeric Input A, B, C, D
+Numeric Output Mean, Biggest, Rounded, Whole, Root, Size, Rest
+Mean = Average(A, B, C, D)
+Biggest = Maximum(A, B, C, D)
+Rounded = Round(A / 3)
+Whole = Int(B * 1.5)
+Root = Sqrt(Abs(C))
+Size = Abs(A - B) + Abs(C - D)
+Rest = A Mod 3

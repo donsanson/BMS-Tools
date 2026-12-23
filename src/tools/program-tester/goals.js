@@ -1,11 +1,11 @@
 // What the logic of a program can do (unit 20): every goal that "Test all" tries
 // to reach once, and a tracker that sees which goals a run reached.
 import { formulaWords, wordsOf } from "./describe.js";
+import { DECIDES } from "./explain.js";
 import { compileFormula } from "./formula.js";
+import { delaysOf } from "./memory.js";
 import { comparisonsOf, parseScript } from "./script-parser.js";
 
-/** Blocks with an On / Off output that count as goals (BI and BO not: inputs are set, outputs have their own goal). */
-const ON_OFF = new Set(["NOT", "AND", "OR", "Op&&", "Op||", "Op^^", "XPB", "SR", "SHB", "DELB", "DELAY", "TRIG"]);
 const FORMULAS = new Set(["XPB", "XPR", "XPI"]);
 const TRUE = {
   "=": (a, b) => a === b,
@@ -20,7 +20,8 @@ const TRUE = {
 const numbers = (b) => b.param.split(",").map(Number);
 const label = (b) => `${b.type}${b.name ? ` "${b.name}"` : ""} (block ${b.id})`;
 /** What an On / Off block decides, in words, with its number: "Temp is above 20 (block 3)". */
-const said = (diagram, b) => `${wordsOf(diagram, b.id, true, new Set(), !["TRIG", "DELAY", "SR"].includes(b.type))} (block ${b.id})`;
+const said = (diagram, b) =>
+  `${wordsOf(diagram, b.id, true, new Set(), !["TRIG", "DELAY", "ALARM", "SR", "HYST", "PULSE"].includes(b.type))} (block ${b.id})`;
 /** The words of one comparison or choice of a formula ("Temp is above 20"), else its text. */
 function partWords(diagram, b, d) {
   try {
@@ -66,7 +67,8 @@ export function listGoals(program) {
     }
   } else if (program.diagram) {
     for (const b of program.diagram.values()) {
-      if (ON_OFF.has(b.type))
+      // BI and BO not: inputs are set, outputs have their own goal
+      if (DECIDES.has(b.type))
         for (const v of ["on", "off"])
           add(`b${b.id}:${v}`, v, { block: b.id }, `${said(program.diagram, b)} is ${v === "on" ? "true" : "false"}`);
       if (FORMULAS.has(b.type)) {
@@ -87,8 +89,8 @@ export function listGoals(program) {
             );
         }
       }
-      if (b.type === "DELAY") {
-        const [onTime, offTime] = numbers(b);
+      if (delaysOf(b)) {
+        const [onTime, offTime] = delaysOf(b);
         for (const [direction, seconds] of [
           ["on", onTime],
           ["off", offTime],
@@ -102,7 +104,7 @@ export function listGoals(program) {
                 `the ${seconds} s wait of block ${b.id} before turning ${direction === "on" ? "On" : "Off"} ${k === "ran-out" ? "runs out" : "is interrupted"}`,
               );
       }
-      if (b.type === "PIDA")
+      if (b.type === "PIDA" || b.type === "PIDP")
         for (const k of ["at-min", "at-max", "between"])
           add(
             `b${b.id}:${k}`,
@@ -130,8 +132,8 @@ export function createTracker(program, goals) {
   const first = new Map(); // output → first value
   const last = new Map(); // DELAY block → {input, out}
   const prefix = program.kind === "Script" ? "l" : "b";
-  const delays = program.diagram ? [...program.diagram.values()].filter((b) => b.type === "DELAY") : [];
-  const pidas = program.diagram ? [...program.diagram.values()].filter((b) => b.type === "PIDA") : [];
+  const delays = program.diagram ? [...program.diagram.values()].filter(delaysOf) : [];
+  const pidas = program.diagram ? [...program.diagram.values()].filter((b) => b.type === "PIDA" || b.type === "PIDP") : [];
 
   function probe(where, index, kind, a, b) {
     if (kind === "if") return mark(`l${where}:${a !== 0}`);

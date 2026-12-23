@@ -5,6 +5,7 @@
 // change the tests would not see (mutation testing).
 
 import { compileFormula } from "./formula.js";
+import { delaysOf } from "./memory.js";
 import { parseScript } from "./script-parser.js";
 
 const SWAP = { AND: "OR", OR: "AND", "Op&&": "Op||", "Op||": "Op&&" };
@@ -30,14 +31,15 @@ export function mutantsOf(program) {
     if (SWAP[b.type]) add(b, { type: SWAP[b.type] }, `${b.type} changed to ${SWAP[b.type]}`);
     else if (b.type === "NOT") add(b, { type: "OpBR" }, "NOT left out");
     else if (b.type === "SR" && b.inputs.length === 2) add(b, { inputs: [b.inputs[1], b.inputs[0]] }, "set and reset swapped");
-    else if (b.type === "DELAY") {
+    else if (delaysOf(b)) {
       const q = b.param.split(",");
       ["on", "off"].forEach((name, i) => {
-        const t = Number(q[i]);
+        const t = delaysOf(b)[i];
+        const more = b.type === "ALARM" ? Math.max(1, cycle) : cycle; // an alarm counts whole seconds
         if (!(t > 0)) return;
         const changed = [...q];
-        changed[i] = String(t + cycle);
-        add(b, { param: changed.join(",") }, `${name} delay ${t} s made ${t + cycle} s`);
+        changed[i] = String(t + more);
+        add(b, { param: changed.join(",") }, `${name} delay ${t} s made ${t + more} s`);
       });
     } else if (/^XP/.test(b.type))
       for (const m of b.param.matchAll(/[<>]=?/g)) {

@@ -1,11 +1,12 @@
 // Runs a Function Block program without a controller: force inputs, let time
 // pass, read the outputs. An output that cannot be calculated for certain gives
 // the reason instead of a value.
-import { compileFormula, int16 } from "./formula.js";
+import { OPERATORS, compileFormula, int16 } from "./formula.js";
 import { createScriptSimulator } from "./script-simulator.js";
 import { NEXT_CYCLE, TIMED } from "./memory.js";
+import { CURVES } from "./curves.js";
+import { INPUTS, isSource, OUTPUTS, SETTINGS, SYSTEM, WHOLE_INPUTS } from "./points.js";
 
-const real = Math.fround;
 const on = (v) => Number(v !== 0);
 const every = (v) => Number(v.every(Boolean));
 const some = (v) => Number(v.some(Boolean));
@@ -13,7 +14,8 @@ const some = (v) => Number(v.some(Boolean));
 /** Blocks without memory: {inputs: how many, run: values of the inputs → value} */
 const PLAIN = {
   BO: { inputs: 1, run: ([a]) => on(a) },
-  RO: { inputs: 1, run: ([a]) => real(a) },
+  IO: { inputs: 1, run: ([a]) => int16(a) },
+  RO: { inputs: 1, run: ([a]) => a }, // what arrives has the digits of the block before it
   OpBR: { inputs: 1, run: ([a]) => a },
   NOT: { inputs: 1, run: ([a]) => Number(a === 0) },
   AND: { inputs: 2, run: every },
@@ -21,12 +23,20 @@ const PLAIN = {
   OR: { inputs: 2, run: some },
   "Op||": { inputs: 2, run: some },
   "Op^^": { inputs: 2, run: ([a, b]) => Number(on(a) !== on(b)) },
+  XOR: { inputs: 2, run: ([a, b]) => Number(on(a) !== on(b)) },
+  "Op?:": { inputs: 3, run: ([c, a, b]) => (c ? a : b) },
+  "Op:?": { inputs: 3, run: ([c, a, b]) => (c ? a : b) },
+  OpRB: { inputs: 1, run: ([a]) => on(a) },
+  OpRR: { inputs: 1, run: ([a]) => a },
+  "Op-n": { inputs: 1, run: ([a]) => -a },
 };
+// the other operator blocks calculate as the same sign in a formula
+for (const sign of ["+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", "=", "!=", "<", ">", "<=", ">="])
+  PLAIN[`Op${sign}`] = { inputs: 2, run: ([a, b]) => OPERATORS[sign](a, b) };
+/** Blocks that hold a fixed value. */
+const CONSTANTS = { OpR: (v) => v, OpW: int16, OpB: on };
 /** Result of a formula in each kind of expression block. */
 const EXPRESSION = { XPB: on, XPR: (v) => v, XPI: int16 };
-const INPUTS = ["BI", "RI"];
-const SETTINGS = ["PVB", "PVR", "PVI"];
-const OUTPUTS = ["BO", "RO"];
 
 const key = (name) => name.toLowerCase();
 
@@ -36,16 +46,17 @@ const key = (name) => name.toLowerCase();
  * @param {object} program from `readPrograms`
  * @param {{start?: Date, probe?: Function, fresh?: boolean}} [options] `start`: clock time of the first
  *   cycle; `probe(block or line, index, kind, a, b)` hears every comparison and choice (unit 20);
- *   `fresh`: script outputs and variables start at 0 instead of the value of their point
+ *   `fresh`: script outputs and variables start at 0 instead of the value of their point; `waitFromNext`: see
+ *   `createScriptSimulator`; `real`: how a number is kept, 32 bits as in the controller
  */
-export function createSimulator(program, { start = new Date(), probe, fresh = false } = {}) {
-  if (program.kind === "Script") return createScriptSimulator(program, { start, probe, fresh });
+export function createSimulator(program, { start = new Date(), probe, fresh = false, waitFromNext = false, real = Math.fround } = {}) {
+  if (program.kind === "Script") return createScriptSimulator(program, { start, probe, fresh, waitFromNext });
   if (!program.diagram) throw new Error(program.problem || "This program has no diagram.");
   const { diagram } = program;
   const blocks = [...diagram.values()];
   const cycle = Math.round((program.cycle || 1) * 1000); // ms
-  const outputs = blocks.filter((b) => OUTPUTS.includes(b.type));
-  const canForce = new Set(blocks.filter((b) => b.name && [...INPUTS, ...SETTINGS].includes(b.type)).map((b) => key(b.name)));
+  const outputs = blocks.filter((b) => OUTPUTS.has(b.type));
+  const canForce = new Set(blocks.filter((b) => b.name && isSource(b)).map((b) => key(b.name)));
   const forced = new Map();
   let time = -cycle;
 
@@ -60,8 +71,8 @@ export function createSimulator(program, { start = new Date(), probe, fresh = fa
   const steps = new Map();
   for (const b of blocks) {
     try {
-      steps.set(b.id, prepare(b, valueOf, { cycle: cycle / 1000, start, probe }));
-      if (b.type in NEXT_CYCLE) upcoming.set(b.id, NEXT_CYCLE[b.type].start(parameters(b, NEXT_CYCLE[b.type].params)));
+      steps.set(b.id, prepare(b, valueOf, { cycle: cycle / 1000, start, probe, real }));
+      if (b.type in NEXT_CYCLE) upcoming.set(b.id, NEXT_CYCLE[b.type].start(parameters(b, NEXT_CYCLE[b.type])));
     } catch (e) {
       steps.set(b.id, () => {
         throw e;
@@ -139,33 +150,44 @@ export function createSimulator(program, { start = new Date(), probe, fresh = fa
 
 /** The calculation of one block: (values of its inputs, time in ms, value now) → number. Throws the reason when there is none. */
 function prepare(b, valueOf, environment) {
-  if (INPUTS.includes(b.type))
+  if (INPUTS.has(b.type))
     return () => {
-      const v = valueOf(b.name);
+      const v = valueOf(b.name) ?? (SYSTEM.has(b.type) ? 0 : null);
       if (v === null) throw new Error(`input "${b.name}" has no saved value: force it`);
-      return real(v);
+      return WHOLE_INPUTS.has(b.type) ? Math.min(Math.max(Math.trunc(v), -32768), 32767) : environment.real(v);
     };
-  if (SETTINGS.includes(b.type))
+  if (SETTINGS.has(b.type))
     return () => {
       const v = b.name ? valueOf(b.name) : null;
-      return real(v ?? parameters(b, 1)[0]);
+      return environment.real(v ?? parameters(b, { params: 1 })[0]);
     };
-  if (b.type in PLAIN) return connected(b, PLAIN[b.type].inputs, PLAIN[b.type].run);
+  if (b.type in PLAIN) return connected(b, PLAIN[b.type].inputs, (v) => environment.real(PLAIN[b.type].run(v)));
+  if (b.type in CONSTANTS) {
+    const value = environment.real(CONSTANTS[b.type](parameters(b, { params: 1 })[0]));
+    return () => value;
+  }
+  if (b.type in CURVES) {
+    const run = CURVES[b.type].make(parameters(b, CURVES[b.type]));
+    return connected(b, CURVES[b.type].inputs, (v) => environment.real(run(v)));
+  }
   if (b.type in EXPRESSION) {
-    const formula = compileFormula(b.param, { probe: environment.probe && ((...x) => environment.probe(b.id, ...x)) });
+    const formula = compileFormula(b.param, {
+      real: environment.real,
+      probe: environment.probe && ((...x) => environment.probe(b.id, ...x)),
+    });
     return connected(b, formula.inputs, (v) => EXPRESSION[b.type](formula(v)));
   }
   if (b.type in NEXT_CYCLE) {
-    const { inputs, params, make } = NEXT_CYCLE[b.type];
-    const next = make(parameters(b, params), environment);
+    const { inputs, make } = NEXT_CYCLE[b.type];
+    const next = make(parameters(b, NEXT_CYCLE[b.type]), environment);
     return connected(b, inputs, (v, _, now) => {
       if (typeof now === "string") throw new Error(now);
       return next(v, now);
     });
   }
   if (b.type in TIMED) {
-    const { inputs, params, make } = TIMED[b.type];
-    return connected(b, inputs, make(parameters(b, params), environment));
+    const { inputs, make } = TIMED[b.type];
+    return connected(b, inputs, make(parameters(b, TIMED[b.type]), environment));
   }
   throw new Error(`block ${b.type} is not supported yet`);
 }
@@ -177,10 +199,11 @@ function connected(b, wanted, run) {
   return run;
 }
 
-/** The numbers between the brackets of a block. */
-function parameters(b, count) {
-  const values = count ? b.param.split(",").map((x) => (x.trim() === "" ? NaN : Number(x))) : [];
-  if (values.length !== count || values.some(Number.isNaN))
+/** The numbers between the brackets of a block; `params`: how many, or "list"; `more`: text behind them that says nothing here. */
+function parameters(b, { params: count, more = false }) {
+  let values = count ? b.param.split(",").map((x) => (x.trim() === "" ? NaN : Number(x))) : [];
+  if (more) values = values.slice(0, count);
+  if ((count !== "list" && values.length !== count) || values.some(Number.isNaN))
     throw new Error(`block ${b.type}${b.name ? ` "${b.name}"` : ""} with the setting (${b.param}) is not supported yet`);
   return values;
 }

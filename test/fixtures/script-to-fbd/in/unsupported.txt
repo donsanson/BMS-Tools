@@ -1,0 +1,4 @@
+Numeric Input A
+Numeric Output Y
+Y = A
+Print Y

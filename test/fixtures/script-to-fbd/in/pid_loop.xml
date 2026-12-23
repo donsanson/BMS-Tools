@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ObjectSet ExportMode="Standard" Version="7.1.1.132">
+<Types>
+<ObjectType Name="udt.pidfn" DisplayName="" Base="script.Function" Version="1">
+<PropertyTab Name="BASIC"><PropertyGroup Name="CODE"><Parameter Name="Code"><InitValue DataType="6">&lt;Code Version="1"&gt;JyBtYWRlLXVwIFBJRDogb3V0cHV0IDAuLjEsIGFudGktd2luZHVwIGJ5IHVuZG9pbmcgdGhlIGludGVncmFsIHN0ZXAgYXQgYSBsaW1pdA0KQXJnIDEgQ1YNCkFyZyAyIFNQDQpBcmcgMyBLUA0KQXJnIDQgS0kNCkFyZyA1IEtEDQpBcmcgNiBCaWFzDQpBcmcgNyBEaXINCkFyZyA4IExhc3RFcnINCkFyZyA5IEludGVncmFsDQpOdW1lcmljIEVyciwgT3V0LCBEZXJpdg0KSWYgRGlyID0gMSBUaGVuIEVyciA9IENWIC0gU1AgRWxzZSBFcnIgPSBTUCAtIENWDQpJbnRlZ3JhbCA9IEludGVncmFsICsgRXJyDQpEZXJpdiA9IEVyciAtIExhc3RFcnINCkxhc3RFcnIgPSBFcnINCk91dCA9IEtQICogRXJyICsgS0kgKiBJbnRlZ3JhbCArIEtEICogRGVyaXYgKyBCaWFzDQpJZiBPdXQgPiAxIG9yIE91dCA8IDAgVGhlbiBJbnRlZ3JhbCA9IEludGVncmFsIC0gRXJyDQpSZXR1cm4gTWF4aW11bShNaW5pbXVtKE91dCwgMSksIDApDQo=&lt;/Code&gt;</InitValue></Parameter></PropertyGroup></PropertyTab>
+
+</ObjectType>
+<ObjectType Name="udt.pidprog" DisplayName="" Base="script.Program" Version="1">
+<PropertyTab Name="BASIC"><PropertyGroup Name="CODE"><Parameter Name="Code"><InitValue DataType="6">&lt;Code Version="1"&gt;TnVtZXJpYyBJbnB1dCBTdXBwbHksIFNldHB0DQpCb29sZWFuIElucHV0IEVuYWJsZQ0KTnVtZXJpYyBPdXRwdXQgVmFsdmUNCk51bWVyaWMgRXJyMSwgSW50MQ0KRnVuY3Rpb24gUGlkQ2FsYw0KSWYgRW5hYmxlIFRoZW4NCiAgVmFsdmUgPSBQaWRDYWxjKFN1cHBseSwgU2V0cHQsIDAuMSwgMC4wMSwgMCwgMCwgMCwgRXJyMSwgSW50MSkgKiAxMDANCkVsc2UNCiAgVmFsdmUgPSAwDQogIEVycjEgPSAwDQogIEludDEgPSAwDQpFbmRpZg0K&lt;/Code&gt;</InitValue></Parameter></PropertyGroup></PropertyTab>
+<PropertyTab Name="InVarTab"><Variable Name="Supply" DisplayName="Supply"><Type Configurable="No" Value="system.pt.Double"/></Variable><Variable Name="Setpt" DisplayName="Setpt"><Type Configurable="No" Value="system.pt.Double"/></Variable><Variable Name="Enable" DisplayName="Enable"><Type Configurable="No" Value="system.pt.Boolean"/></Variable></PropertyTab><PropertyTab Name="OutVarTab"><Variable Name="Valve" DisplayName="Valve"><Type Configurable="No" Value="system.pt.Double"/></Variable></PropertyTab>
+</ObjectType>
+</Types>
+<ExportedObjects>
+<OI NAME="PidCalc" TYPE="udt.pidfn"/>
+<OI NAME="Heating Loop" TYPE="udt.pidprog"/>
+</ExportedObjects>
+</ObjectSet>

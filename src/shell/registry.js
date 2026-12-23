@@ -27,6 +27,14 @@ export const TOOLS = [
     icon: "flow",
     load: () => import("../tools/program-tester/index.js"),
   },
+  {
+    id: "script-to-fbd",
+    name: "Script to Function Block",
+    summary:
+      "Convert Script programs into Function Block programs: a diagram ready to load in EBO, a report of what to bind, and a check that the diagram does what the script does. Also makes a program from a drawing written as a list, and takes the diagrams out of exports and backups, unchanged.",
+    icon: "blocks",
+    load: () => import("../tools/script-to-fbd/index.js"),
+  },
 ];
 
 /**

@@ -40,7 +40,7 @@ export function sheetRows(program, exploration) {
   const free = [...program.inputs, ...program.settings];
   const rows = [];
   exploration.cases.forEach((c, i) => {
-    const r = runCase(program, c);
+    const r = runCase(program, c, { goals: [] });
     const byTime = new Map();
     const row = (time) => {
       if (!byTime.has(time)) byTime.set(time, { program: program.path, case: i + 1, time, set: "", expected: "" });
@@ -171,7 +171,7 @@ export function checkSheet(program, sheetCases = []) {
     const steps = starts.map((r, k) => ({ set: r.set, hold: (starts[k + 1]?.time ?? last + cycle) - r.time }));
     // The run starts at 0 s; until the first row with Set nothing is set.
     if (!steps.length || starts[0].time > 0) steps.unshift({ set: {}, hold: starts[0]?.time ?? last + cycle });
-    const run = runCase(program, { clock: c.clock, steps });
+    const run = runCase(program, { clock: c.clock, steps }, { goals: [] });
     for (const r of c.rows.filter((x) => x.expected)) {
       const wrong = Object.entries(r.expected)
         .map(([name, expected]) => [name, expected, valueAt(run.timeline[name], r.time)])

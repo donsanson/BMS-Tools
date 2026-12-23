@@ -1,25 +1,12 @@
 // The Script and Function Block programs of a backup, ready to be tested.
-import { readDiagram, readNotes } from "./diagram.js";
+import { readNotes, readSheet } from "./diagram.js";
+import { ON_OFF_POINTS, roleOf } from "./points.js";
 import { parseScript } from "./script-parser.js";
 
-/** Blocks whose value is On or Off. */
-const DIGITAL = ["BI", "BO", "PVB"];
 const DIGITAL_POINT = /digital|\.BV$/i;
-const ROLE = { BI: "inputs", RI: "inputs", BO: "outputs", RO: "outputs", PVB: "settings", PVR: "settings", PVI: "settings" };
 
-/**
- * @param {object} snapshot from `loadSnapshot`
- * @returns {Array<{path: string, name: string, kind: string, cycle: number|null, problem: string,
- *   inputs: object[], outputs: object[], settings: object[], values: Map, diagram: Map|null, code: string|null}>}
- *   `cycle` in seconds (period of its task), null when the backup does not say;
- *   inputs, outputs, settings = [{name, saved, forced, point, digital}], null = no value, `point` = path it is bound to;
- *   `from` = "program", or "points" when the backup holds no program inputs (see below);
- *   Function Block programs also have notes (the texts in the diagram);
- *   scripts also have flowType (0 Looping, 1 FallThru), isFunction and functions (name → code);
- *   `problem` = why the program cannot be read ("" when it can)
- */
-export function readPrograms(snapshot) {
-  const tasks = new Map(snapshot.bindings.filter((b) => b.property === "Task").map((b) => [b.subject, b.target]));
+/** The bindings of the programs. @returns {{bound: Map, pointsOf: (path: string, name: string) => object[]}} */
+export function pointFinder(snapshot) {
   const bound = new Map(snapshot.bindings.filter((b) => !b.disabled).map((b) => [`${b.subject}\n${b.property.toLowerCase()}`, b]));
   // An output is usually bound at the other end: the point reads the program.
   const readers = new Map();
@@ -34,6 +21,23 @@ export function readPrograms(snapshot) {
     const b = bound.get(key);
     return b ? [{ path: b.target, property: b.targetProperty, external: b.external }] : readers.get(key) || [];
   };
+  return { bound, pointsOf };
+}
+
+/**
+ * @param {object} snapshot from `loadSnapshot`
+ * @returns {Array<{path: string, name: string, kind: string, cycle: number|null, problem: string,
+ *   inputs: object[], outputs: object[], settings: object[], values: Map, diagram: Map|null, code: string|null}>}
+ *   `cycle` in seconds (period of its task), null when the backup does not say;
+ *   inputs, outputs, settings = [{name, saved, forced, point, digital}], null = no value, `point` = path it is bound to;
+ *   `from` = "program", or "points" when the backup holds no program inputs (see below);
+ *   Function Block programs also have notes (the texts in the diagram);
+ *   scripts also have flowType (0 Looping, 1 FallThru), isFunction and functions (name → code);
+ *   `problem` = why the program cannot be read ("" when it can)
+ */
+export function readPrograms(snapshot) {
+  const tasks = new Map(snapshot.bindings.filter((b) => b.property === "Task").map((b) => [b.subject, b.target]));
+  const { bound, pointsOf } = pointFinder(snapshot);
   const programs = [];
   for (const [id, content] of snapshot.content) {
     const o = snapshot.byId.get(id);
@@ -73,9 +77,12 @@ export function readPrograms(snapshot) {
       if (content.kind === "Function Block") {
         if (!content.files.AutFile) throw new Error("The backup holds no diagram for this program.");
         const text = new TextDecoder("latin1").decode(content.files.AutFile);
-        p.diagram = readDiagram(text);
+        // the setting of a block can be a constant, which the server may hold with another value
+        const saved = (name) => p.values.get(name.toLowerCase())?.forced ?? p.values.get(name.toLowerCase())?.saved ?? null;
+        const { diagram, pages } = readSheet(text, { saved });
+        Object.assign(p, { diagram, pages });
         p.notes = readNotes(text);
-        for (const b of p.diagram.values()) add(ROLE[b.type], b.name, DIGITAL.includes(b.type));
+        for (const b of p.diagram.values()) add(roleOf(b), b.name, ON_OFF_POINTS.has(b.type));
       } else {
         if (p.code === null) throw new Error("The backup holds no code for this program.");
         const script = parseScript(p.code);
@@ -108,6 +115,27 @@ export function readPrograms(snapshot) {
       }
     }
   return programs.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** The program of one `.aut` file of the Menta editor, as `readPrograms` gives them. It holds no values and no bindings. */
+export function readAut(fileName, bytes) {
+  const name = fileName.replace(/(?<=.)\.aut$/i, "");
+  const p = { path: name, name, kind: "Function Block", cycle: null, problem: "", from: "program", inputs: [], outputs: [], settings: [] };
+  Object.assign(p, { values: new Map(), diagram: null, code: null });
+  try {
+    const text = new TextDecoder("latin1").decode(bytes);
+    const { diagram, pages } = readSheet(text);
+    Object.assign(p, { diagram, pages, notes: readNotes(text) });
+    for (const b of diagram.values()) {
+      const key = b.name.toLowerCase();
+      if (!roleOf(b) || !key || p.values.has(key)) continue;
+      p.values.set(key, { name: b.name, saved: null, forced: null, point: "", digital: ON_OFF_POINTS.has(b.type) });
+      p[roleOf(b)].push(p.values.get(key));
+    }
+  } catch (e) {
+    p.problem = e.message;
+  }
+  return p;
 }
 
 /** Names are not case sensitive in a program: keys are in lower case. */

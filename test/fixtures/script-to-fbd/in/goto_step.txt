@@ -1,0 +1,11 @@
+Boolean Input A, B
+Boolean Output Q
+L1:
+Q = Off
+If A and not B Then Goto L2
+L2:
+If not A or B Then
+Goto L1
+Else
+Q = On
+Endif

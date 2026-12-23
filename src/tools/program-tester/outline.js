@@ -4,9 +4,10 @@
 // Built from the program only; it explains, it does not judge.
 import { parseScript } from "./script-parser.js";
 import { CLOCK } from "./script-simulator.js";
+import { delaysOf } from "./memory.js";
 
 const MOST_LENGTH = 600;
-const CLOCK_BLOCKS = { SECOND: "second", MINUTE: "minute", HOUR: "hour", WDAY: "weekday" };
+const CLOCK_BLOCKS = { SECOND: "second", MINUTE: "minute", HOUR: "hour", WDAY: "weekday", DATE: "day of the month", MONTH: "month" };
 const MEMORY_BLOCKS = new Map([
   ["SR", "remembers its state"],
   ["SHB", "holds the value it took last"],
@@ -14,6 +15,15 @@ const MEMORY_BLOCKS = new Map([
   ["ACCUM", "keeps a running total"],
   ["INTEG", "keeps a running total"],
   ["RT", "counts the running time"],
+  ["RAMP", "limits how fast the value changes"],
+  ["HYST", "keeps its state between two limits"],
+  ["PULSE", "gives a pulse of a set time"],
+  ["SHI", "holds the value it took last"],
+  ["FILT", "follows its input slowly"],
+  ["AHYST", "holds its value between two limits"],
+  ["NCYC", "counts the cycles"],
+  ["OSC", "goes On and Off by itself"],
+  ["SEQ", "turns stages on one after the other"],
 ]);
 const cut = (text) => (text.length > MOST_LENGTH ? `${text.slice(0, MOST_LENGTH - 1)}…` : text);
 const key = (name) => name.toLowerCase();
@@ -223,8 +233,9 @@ function diagramOutline(program, outline) {
     .join(" ")
     .trim();
   for (const b of program.diagram.values()) {
-    if (b.type === "DELAY") {
-      const [on, off] = b.param.split(",").map(Number);
+    const delays = delaysOf(b);
+    if (delays) {
+      const [on, off] = delays;
       outline.timing.push(`Block ${b.id} waits ${on || 0} s before turning On and ${off || 0} s before turning Off`);
     } else if (MEMORY_BLOCKS.has(b.type)) outline.timing.push(`Block ${b.id} ${MEMORY_BLOCKS.get(b.type)}`);
     else if (b.type in CLOCK_BLOCKS) outline.timing.push(`Block ${b.id} reads the clock's ${CLOCK_BLOCKS[b.type]}`);

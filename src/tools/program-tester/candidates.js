@@ -4,10 +4,13 @@
 import { parseScript } from "./script-parser.js";
 import { CLOCK, conditions } from "./script-simulator.js";
 import { statementsOf } from "./goals.js";
+import { delaysOf } from "./memory.js";
 
 const FORMULAS = new Set(["XPB", "XPR", "XPI"]);
 const CONSTANTS = new Set(["PVR", "PVI"]);
 const CLOCK_BLOCKS = new Set(["SECOND", "MINUTE", "HOUR", "WDAY"]);
+/** Blocks of a diagram that read the calendar, as the words of a script. */
+const CALENDAR = { DATE: "DAY OF MONTH", MONTH: "MONTH OF YEAR" };
 const NUMBER = /\d+\.?\d*|\.\d+/g;
 const neat = (v) => Math.round(v * 1000) / 1000;
 const key = (name) => name.toLowerCase();
@@ -64,6 +67,19 @@ function* numbersIn(node) {
   }
 }
 
+/** The input values at which a block of a diagram does something else. */
+function limitsOf(b) {
+  const numbers = b.param.split(",").map(Number);
+  if (["HYST", "AHYST", "LIMIT", "PRCNT", "PO"].includes(b.type)) return numbers;
+  if (b.type === "VECTOR") return numbers.slice(0, 2);
+  if (b.type === "CURVE") return numbers.filter((_, i) => i % 2);
+  if (b.type !== "SEQ") return [];
+  const [stages, , , hysteresis] = numbers;
+  const count = Math.min(Math.trunc(stages), 16);
+  const on = Array.from({ length: Math.max(0, count) }, (_, i) => neat(((i + 1) * 100) / (count + 1)));
+  return [...on, ...on.map((v) => neat(v + hysteresis))];
+}
+
 /** The numbers the logic compares with: numbers in formulas and constant blocks, saved analog settings, or numbers in the conditions of a script. */
 export function comparedNumbers(program) {
   const found = [];
@@ -74,6 +90,7 @@ export function comparedNumbers(program) {
     for (const b of program.diagram.values()) {
       if (FORMULAS.has(b.type)) found.push(...(b.param.match(NUMBER) || []).map(Number));
       if (CONSTANTS.has(b.type) && !b.name) found.push(Number(b.param));
+      found.push(...limitsOf(b));
     }
   for (const s of program.settings) if (!s.digital && Number.isFinite(s.saved)) found.push(s.saved);
   return [...new Set(found)];
@@ -118,10 +135,15 @@ function delayTimes(program) {
     }
   } else if (program.diagram)
     for (const b of program.diagram.values()) {
-      if (b.type === "DELAY") times.push(...b.param.split(",").map(Number));
+      const settings = b.param.split(",").map(Number);
+      times.push(...(delaysOf(b) ?? []));
+      if (b.type === "OSC" || b.type === "PIDI") times.push(...settings);
+      if (b.type === "FILT") times.push(3 * settings[0]); // 95 % of the way
+      if (b.type === "SEQ") times.push((Math.trunc(settings[0]) * settings[2]) / 1000);
+      if (b.type === "NCYC") times.push((Math.abs(settings[1] - settings[0]) + 1) * (program.cycle || 1));
       if (b.type === "RT") times.push([3600, 60, 1][Number(b.param)]);
       if (b.type === "SECOND") times.push(60);
-      if (b.type === "PIDA") times.push(Number(b.param.split(",")[3]));
+      if (b.type === "PIDA" || b.type === "PIDP") times.push(Number(b.param.split(",")[3]));
     }
   return times.filter((t) => Number.isFinite(t) && t > 0);
 }
@@ -163,7 +185,9 @@ export function clockStarts(program) {
     if (/\bdate\b/i.test(program.code || "")) uses.add("DATE");
     const script = scriptOf(program);
     if (script) for (const word of clockWordsOf(script)) uses.add(word);
-  } else if (program.diagram) for (const b of program.diagram.values()) if (CLOCK_BLOCKS.has(b.type)) uses.add(b.type);
+  } else if (program.diagram) {
+    for (const b of program.diagram.values()) if (CLOCK_BLOCKS.has(b.type) || b.type in CALENDAR) uses.add(CALENDAR[b.type] ?? b.type);
+  }
   if (!uses.size) return [first];
   const whole = comparedNumbers(program).filter(Number.isInteger);
   const hours = [0, ...(uses.has("HOUR") ? [1, ...whole.filter((n) => n >= 0 && n <= 23)] : [])];
@@ -171,6 +195,10 @@ export function clockStarts(program) {
   const before = 5 * (program.cycle || 1); // the long hold (10 cycles or more) passes the time
   const starts = [];
   const days = uses.has("WDAY") || uses.has("DATE") ? 7 : 1; // the weekday matters only to a program that reads it
+  for (const n of uses.has(CALENDAR.DATE) ? new Set([2, ...whole.filter((n) => n >= 1 && n <= 30).flatMap((n) => [n, n + 1])]) : [])
+    starts.push(new Date(2026, 0, n, 0, 0, -before));
+  for (const n of uses.has(CALENDAR.MONTH) ? new Set([2, ...whole.filter((n) => n >= 1 && n <= 12).flatMap((n) => [n, n + 1])]) : [])
+    starts.push(new Date(2026, n - 1, 1, 0, 0, -before));
   if (uses.has("DAY")) starts.push(new Date(2026, 0, 6, 0, 0, -before));
   for (let day = 0; day < days; day++) {
     starts.push(new Date(2026, 0, 5 + day));

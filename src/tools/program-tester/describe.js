@@ -4,13 +4,19 @@
 // set it. Each wording follows what the simulator does with the block (memory.js).
 import { compileFormula, FUNCTIONS, LEVELS, TOKENS } from "./formula.js";
 import { parseScript } from "./script-parser.js";
+import { DECIDES } from "./explain.js";
 import { statementsOf } from "./goals.js";
+import { delaysOf } from "./memory.js";
+import { isSource, ON_OFF_POINTS, OUTPUTS } from "./points.js";
 
 const MOST_LENGTH = 300;
+/** Branches that meet again are written out each time; far more parts than fit in the length are not needed. */
+const MOST_PARTS = 2000;
+let written = 0; // of the text being made
 const FORMULAS = new Set(["XPB", "XPR", "XPI"]);
 const JOIN = { AND: "and", "Op&&": "and", OR: "or", "Op||": "or" };
-const PASS = new Set(["BO", "RO", "OpBR"]);
-const CLOCK = { SECOND: "second", MINUTE: "minute", HOUR: "hour", WDAY: "weekday" };
+const PASS = new Set(["BO", "RO", "IO", "OpBR", "OpRR"]);
+const CLOCK = { SECOND: "second", MINUTE: "minute", HOUR: "hour", WDAY: "weekday", DATE: "day of the month", MONTH: "month" };
 const SAY = { "=": "is", "!=": "is not", "<": "is below", ">": "is above", "<=": "is at most", ">=": "is at least" };
 const SAID = { SQRT: "the square root of", ABS: "the size of", INT: "the whole part of" };
 
@@ -40,7 +46,7 @@ export function describeOutputs(program) {
   }
   if (!program.diagram) return result;
   for (const b of program.diagram.values())
-    if ((b.type === "BO" || b.type === "RO") && b.name) {
+    if (OUTPUTS.has(b.type) && b.name) {
       const text = wordsOf(program.diagram, b.id, b.type === "BO");
       result.set(b.name, cut(b.type === "BO" && !/^(On|Off) /.test(text) ? `On when ${text}` : text));
     }
@@ -48,7 +54,7 @@ export function describeOutputs(program) {
 }
 
 /** Blocks whose output is On or Off. */
-const ON_OFF = new Set(["BI", "PVB", "BO", "NOT", "AND", "OR", "Op&&", "Op||", "Op^^", "XPB", "SR", "SHB", "DELB", "DELAY", "TRIG"]);
+const ON_OFF = new Set([...ON_OFF_POINTS, "OpB", ...DECIDES]);
 /** Words that make a part need brackets inside a longer sentence. */
 const COMPOUND = / [-+*/%&|] | and | or |, | when | for /;
 
@@ -62,14 +68,17 @@ export function wordsOf(diagram, id, asCondition = false, path = new Set(), top 
   const b = diagram.get(id);
   if (!b) return "?";
   if (path.has(id)) return asCondition ? `the output of block ${id} is On` : `the output of block ${id}`;
+  if (!path.size) written = 0;
+  if (++written > MOST_PARTS) return `block ${id}`;
   const inner = new Set(path).add(id);
   const pin = (n, cond = false) => wordsOf(diagram, b.inputs[n], cond, inner, false);
-  if (/^[BR]I$|^PV[BRI]$/.test(b.type)) {
+  if (isSource(b)) {
     const v = b.name || b.param.trim();
     if (!asCondition) return v;
     return b.name ? `${v} is On` : Number(v) ? "On" : "Off";
   }
   if (PASS.has(b.type)) return wordsOf(diagram, b.inputs[0], asCondition, inner, top);
+  if (b.type === "PO") return `a pulse of ${wordsOf(diagram, b.inputs[0], false, inner, false)} seconds`;
   if (b.type === "NOT") return negate(pin(0, true));
   if (b.type in JOIN) {
     const parts = b.inputs.map((_, n) => {
@@ -79,7 +88,7 @@ export function wordsOf(diagram, id, asCondition = false, path = new Set(), top 
     });
     return parts.join(` ${JOIN[b.type]} `);
   }
-  if (b.type === "Op^^") return `either ${pin(0, true)} or ${pin(1, true)}, not both`;
+  if (b.type === "Op^^" || b.type === "XOR") return `either ${pin(0, true)} or ${pin(1, true)}, not both`;
   if (FORMULAS.has(b.type)) {
     let letters;
     try {
@@ -95,8 +104,9 @@ export function wordsOf(diagram, id, asCondition = false, path = new Set(), top 
       (letter) => isOnOff(diagram, source(letter)),
     );
   }
-  if (b.type === "DELAY") {
-    const [on, off] = b.param.split(",").map(Number);
+  const delays = delaysOf(b);
+  if (delays) {
+    const [on, off] = delays;
     const c = pin(0, true);
     if (!top) return [`${c}${on > 0 ? ` for ${on} s` : ""}`, off > 0 ? `held ${off} s after` : ""].filter(Boolean).join(", ");
     return `${on > 0 ? `On once ${c} has lasted ${on} s` : `On as soon as ${c}`}, ${off > 0 ? `Off once it has stopped for ${off} s` : "Off as soon as it stops"}`;
@@ -105,7 +115,7 @@ export function wordsOf(diagram, id, asCondition = false, path = new Set(), top 
     if (!top) return `${pin(0, true)} (latched until ${pin(1, true)})`;
     return `On when ${pin(0, true)}, Off when ${pin(1, true)} (both On: changes over), else as it was`;
   }
-  if (b.type === "SHB" || b.type === "SHR") {
+  if (b.type === "SHB" || b.type === "SHR" || b.type === "SHI") {
     const taken = `${pin(0, b.type === "SHB")}, taken ${moment(diagram, b.inputs[1], inner)}`;
     return top ? `${taken} and kept until the next time` : taken;
   }
@@ -123,10 +133,44 @@ export function wordsOf(diagram, id, asCondition = false, path = new Set(), top 
     const when = moment(diagram, id, path);
     return top ? `On for one cycle ${when}` : when;
   }
+  if (b.type === "RAMP") return `${pin(0)}, changing by at most ${Math.abs(Number(b.param))} per second`;
+  if (b.type === "HYST") {
+    const [on, off] = b.param.split(",").map(Number);
+    const [rises, falls] = [`${pin(0)} rises to`, `${pin(0)} falls to`];
+    if (!top) return on < off ? `${falls} ${on} (until ${off})` : `${rises} ${on} (until ${off})`;
+    return on < off ? `On when ${falls} ${on}, Off when it rises to ${off}` : `On when ${rises} ${on}, Off when it falls to ${off}`;
+  }
+  if (b.type === "PULSE") {
+    const when = `for ${pin(1)} s from ${moment(diagram, b.inputs[0], inner)}`;
+    return top ? `On ${when}` : when;
+  }
+  if (b.type === "Op?:" || b.type === "Op:?") return `${pin(1, b.type === "Op:?")} when ${pin(0, true)}, else ${pin(2, b.type === "Op:?")}`;
+  if (/^Op[RWB]$/.test(b.type)) return asCondition ? (Number(b.param) ? "On" : "Off") : b.param.trim();
+  if (b.type === "OpRB") return `${pin(0)} is not 0`;
+  if (b.type === "Op-n") return `-(${pin(0)})`;
+  if (/^Op\W/.test(b.type)) {
+    const sign = b.type.slice(2);
+    const part = (n) => (COMPOUND.test(pin(n)) ? `(${pin(n)})` : pin(n));
+    return `${part(0)} ${SAY[sign] ?? sign} ${part(1)}`;
+  }
+  const settings = b.param.split(",").map((x) => x.trim());
+  if (b.type === "LIMIT") return `${pin(0)}, kept between ${settings[0]} and ${settings[1]}`;
+  if (b.type === "MAX" || b.type === "MIN") return `the ${b.type === "MAX" ? "higher" : "lower"} of ${pin(0)} and ${pin(1)}`;
+  if (b.type === "PRCNT") return `${pin(0)} as a percentage from ${settings[0]} to ${settings[1]}`;
+  if (b.type === "FILT") return `${pin(0)}, smoothed over ${settings[0]} s`;
+  if (b.type === "AHYST") return `${pin(0)}, held between ${settings[1]} and ${settings[0]}`;
+  if (b.type === "NCYC") return `a counter from ${settings[0]} to ${settings[1]}, one step per cycle`;
+  if (b.type === "OSC") return `${settings[1]} s On in every ${settings[0]} s`;
+  if (b.type === "CURVE") return `${pin(0)} through a curve of ${(settings.length - 1) / 2} points`;
+  if (b.type === "VECTOR") return `${pin(0)} through a curve of ${settings.length - 2} points`;
+  if (b.type === "POLY") return `${pin(0)} through a polynomial`;
+  if (b.type === "ENTH") return `the enthalpy of air at ${pin(0)} °C and ${pin(1)} %`;
+  if (b.type === "SEQ") return `the stages (of ${settings[0]}) that ${pin(0)} % asks for, one bit each`;
+  if (b.type === "PIDI") return `the seconds to run a valve or damper that brings ${pin(0)} to ${pin(1)}`;
   if (b.type === "TCYC") return "the cycle time";
   if (b.type in CLOCK) return `the clock's ${CLOCK[b.type]}`;
   if (/^DEL[BRI]$/.test(b.type)) return `${pin(0, asCondition)}, one cycle later`;
-  if (b.type === "PIDA") return `a PID output bringing ${pin(0)} to ${pin(1)}`;
+  if (b.type === "PIDA" || b.type === "PIDP") return `a PID output bringing ${pin(0)} to ${pin(1)}`;
   return `block ${id} (${b.type})`;
 }
 

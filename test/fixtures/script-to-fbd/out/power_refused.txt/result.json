@@ -1,0 +1,9 @@
+{
+  "functions": [],
+  "programs": [
+    {
+      "name": "power_refused",
+      "error": "line 3: a power has no defined result for some input values (the self-test reached -0.05 to the power 1.19; power on script line(s) 3). 0 to a negative power or a negative number to a fractional power is undefined, and what a controller does then is not proven, so the program is not converted. Keep the values in range in the script (e.g. \"If A > 0 Then Y = A^B Else ...\") or convert by hand"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+Boolean Input A, B, C, D, E, F, G, H
+Numeric Input T1, T2, T3
+Boolean Output Alarm, Warn, Ok
+Numeric Output Level
+If (A and B) or (C and not D) or (E and F and not G) or (H and T1 > 30) Then Alarm = On Else Alarm = Off
+If (A and B) or (C and not D) or (T2 > 25 and T3 < 10) Then Warn = On Else Warn = Off
+Ok = not Alarm and not Warn
+Level = (T1 + T2 + T3) / 3 * 1.25 + (T1 - T2) * 0.5 - (T3 - 4) / 2 + Maximum(T1, T2) - Minimum(T2, T3)

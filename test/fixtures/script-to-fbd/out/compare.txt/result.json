@@ -1,0 +1,11 @@
+{
+  "functions": [],
+  "programs": [
+    {
+      "name": "compare",
+      "key": "compare",
+      "form": "simple",
+      "mismatches": []
+    }
+  ]
+}

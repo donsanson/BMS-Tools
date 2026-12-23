@@ -18,13 +18,13 @@ export function formatTime(seconds) {
 
 export const template = () =>
   html`<section class="panel" aria-labelledby="pt-in-h">
-      <div class="panel-head"><h2 id="pt-in-h">Backup</h2></div>
+      <div class="panel-head"><h2 id="pt-in-h">Backup or program</h2></div>
       <div class="panel-body">
         <label class="pt-drop" id="pt-drop">
-          <input type="file" accept=".xbk,.zip" class="visually-hidden" id="pt-file" />
+          <input type="file" accept=".xbk,.zip,.aut" class="visually-hidden" id="pt-file" />
           <span class="pt-drop-text" id="pt-drop-text" role="status"
             >${icon("upload")}<strong>Drop a server backup here</strong
-            ><small>or click to choose a .xbk or .xbk.zip file, SBO or EBO</small></span
+            ><small>or click to choose a .xbk or .xbk.zip file, SBO or EBO, or one Function Block program (.aut)</small></span
           >
         </label>
       </div>

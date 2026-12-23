@@ -1,0 +1,11 @@
+{
+  "functions": [],
+  "programs": [
+    {
+      "name": "powers",
+      "key": "powers",
+      "form": "simple",
+      "mismatches": []
+    }
+  ]
+}

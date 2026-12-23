@@ -3,11 +3,10 @@
 // as in the help of the Menta editor ("Expressions overview") and its simulation.
 
 export const TOKENS = /\s*((?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|[A-Za-z_]\w*|\*\*|<<|>>|[<>!]=|[-+*/%=<>!&|^?:()])/y;
-const real = Math.fround;
 // Lowest first; operators on one line have the same rank.
 export const LEVELS = [["|"], ["^"], ["&"], ["=", "!="], ["<", ">", "<=", ">="], ["<<", ">>"], ["+", "-"], ["*", "/", "%"], ["**"]];
 
-const OPERATORS = {
+export const OPERATORS = {
   // Bit operations and % first cut both values to whole numbers of 16 bits; %
   // and >> take these without a sign, as the Menta editor does: -5 % 3 = 65531 % 3.
   "|": (a, b) => int16(a | b),
@@ -71,7 +70,7 @@ function certain(name, v) {
  * @returns {((inputs: number[]) => number) & {inputs: number, letters: string[], decisions: {index: number, kind: string, text: string}[]}}
  *   `letters[pin]` as written; throws when a value cannot be calculated
  */
-export function compileFormula(source, { probe } = {}) {
+export function compileFormula(source, { probe, real = Math.fround } = {}) {
   const text = source.replace(/@/g, " ").trim();
   const bad = () => new Error(`Formula not understood: ${text}`);
   const tokens = [];

@@ -5,12 +5,13 @@ import { icon } from "../../core/icons.js";
 import { getBackupEnv } from "../../core/env.js";
 import { openBackup } from "../../core/xbk.js";
 import { loadSnapshot } from "../../core/model.js";
-import { readPrograms } from "./programs.js";
+import { readAut, readPrograms } from "./programs.js";
 import { createSimulator } from "./simulator.js";
 import { draw } from "./drawing.js";
 import { explain } from "./explain.js";
 import { bench, controls, forceControl, formatTime, formatValue, template } from "./markup.js";
 import { createAutoPanel } from "./auto-view.js";
+import { OUTPUTS } from "./points.js";
 
 const UNITS = { s: 1, min: 60, h: 3600 };
 const MOST_CYCLES = 100_000; // in one run, so that the page keeps answering
@@ -18,6 +19,22 @@ const MOST_CHANGES = 200; // kept in the list of changes
 const OPEN_LEVELS = 2; // of "Why?" at the start
 
 const lower = (name) => name.toLowerCase();
+
+async function readBackup(file) {
+  const backup = await openBackup(await file.arrayBuffer(), file.name, await getBackupEnv());
+  try {
+    return { found: readPrograms(await loadSnapshot(backup)), info: backup.info };
+  } finally {
+    backup.close();
+  }
+}
+
+/** An `.aut` file: one program, without a server around it. */
+async function readOne(file) {
+  const program = readAut(file.name, new Uint8Array(await file.arrayBuffer()));
+  if (program.problem) throw new Error(program.problem);
+  return { found: [program] };
+}
 
 export function createView(root) {
   render(root, template());
@@ -52,17 +69,12 @@ export function createView(root) {
     drop.classList.remove("is-loaded", "is-error");
     say("file", file.name, "Opening…");
     try {
-      const backup = await openBackup(await file.arrayBuffer(), file.name, await getBackupEnv());
-      let found;
-      try {
-        found = readPrograms(await loadSnapshot(backup));
-      } finally {
-        backup.close();
-      }
+      const { found, info } = /\.aut$/i.test(file.name) ? await readOne(file) : await readBackup(file);
       if (turn !== opening) return;
       programs = found;
-      const { info } = backup;
-      const server = `${info.serverPath || info.serverName || "Unknown server"}, version ${info.revision || "unknown"}.`;
+      const server = !info
+        ? "One Function Block program."
+        : `${info.serverPath || info.serverName || "Unknown server"}, version ${info.revision || "unknown"}.`;
       drop.classList.add("is-loaded");
       say(
         "file",
@@ -74,7 +86,7 @@ export function createView(root) {
       if (programs.length)
         auto = createAutoPanel($("#pt-auto"), {
           programs,
-          backup: { name: file.name, server: info.serverName || "" },
+          backup: { name: file.name, server: info?.serverName || "" },
           openProgram: (p) => (choose(p), $("#pt-bench")),
           replay,
         });
@@ -524,7 +536,7 @@ export function createView(root) {
     if (line) return qs(root, `[data-line="${line}"]`).scrollIntoView({ block: "center" });
     if (block) return select(Number(block));
     if (why) {
-      const isIt = (b) => /^[BR]O$/.test(b.type) && lower(b.name) === lower(why);
+      const isIt = (b) => OUTPUTS.has(b.type) && lower(b.name) === lower(why);
       select(program.diagram ? [...program.diagram.values()].find(isIt).id : why);
       return $("#pt-logic").scrollIntoView({ block: "nearest" });
     }

@@ -2,6 +2,7 @@
 // (script2fbd), extended with what real programs use: `&`, the continuation
 // sign `~`, TS, passed(), arrays, For … Next and Wait (unit 20). A statement
 // that is not known is an error, with its line number; it is never skipped.
+// Select Case becomes the If with Else If branches that does the same.
 
 const DECLARATION =
   /^(numeric|integer|real|boolean|datetime|string)\b\s*(?:(?:buffered|triggered|webbed)\s+)*(?:(input|output|public)\b)?\s*(.*)$/i;
@@ -50,7 +51,7 @@ function read(code) {
   const lines = [{ label: "", body: [] }];
   let target = lines[0].body;
   const open = []; // If and For blocks that are not closed yet: {statement, outer}
-  const top = (kind) => open.at(-1)?.statement.kind === kind;
+  const top = (kind) => open.at(-1)?.kind === kind;
 
   for (const { line, text } of statements(code)) {
     const fail = (why) => {
@@ -73,7 +74,8 @@ function read(code) {
       if (open.length) fail("a new line starts inside an If block");
       lines.push({ label: m[1], body: [] });
       target = lines.at(-1).body;
-    } else if ((m = /^if\b(.+?)\bthen\b(.*)$/i.exec(text))) {
+    } else if (!target && !/^(case\b|end\s*select$)/i.test(text)) fail("a statement before the first Case");
+    else if ((m = /^if\b(.+?)\bthen\b(.*)$/i.exec(text))) {
       const statement = {
         kind: "if",
         line,
@@ -88,19 +90,40 @@ function read(code) {
         statement.branches[0].body.push(simple(yes.trim(), line));
         if (no !== undefined) statement.otherwise.push(simple(no.trim(), line));
       } else {
-        open.push({ statement, outer: target });
+        open.push({ kind: "if", statement, outer: target });
         target = statement.branches[0].body;
       }
     } else if ((m = /^for\s+([A-Za-z_]\w*)\s*=\s*(.+?)\s+to\s+(.+?)(?:\s+step\s+(.+))?$/i.exec(text))) {
       const step = m[4] ? expression(m[4], line) : { op: "number", value: 1 };
       const statement = { kind: "for", line, name: m[1], from: expression(m[2], line), to: expression(m[3], line), step, body: [] };
       target.push(statement);
-      open.push({ statement, outer: target });
+      open.push({ kind: "for", statement, outer: target });
       target = statement.body;
     } else if ((m = /^next(?:\s+([A-Za-z_]\w*))?$/i.exec(text))) {
       if (!top("for")) fail("Next without For");
       if (m[1] && m[1].toLowerCase() !== open.at(-1).statement.name.toLowerCase())
         fail(`Next ${m[1]} closes For ${open.at(-1).statement.name}`);
+      target = open.pop().outer;
+    } else if ((m = /^select\s+case\s+(.+)$/i.exec(text))) {
+      const statement = { kind: "if", line, branches: [], otherwise: [] };
+      target.push(statement);
+      open.push({ kind: "select", statement, outer: target, of: m[1] });
+      target = null; // no statement before the first Case
+    } else if ((m = /^case\s+(.+)$/i.exec(text))) {
+      if (!top("select")) fail("Case without Select Case");
+      const { statement, of, hasElse } = open.at(-1);
+      if (hasElse) fail("Case after Case Else");
+      if (/^else$/i.test(m[1])) {
+        open.at(-1).hasElse = true;
+        target = statement.otherwise;
+      } else {
+        const condition = caseCondition(of, m[1]);
+        statement.branches.push({ line, when: expression(condition, line), text: condition, body: [] });
+        target = statement.branches.at(-1).body;
+      }
+    } else if (/^end\s*select$/i.test(text)) {
+      if (!top("select")) fail("End Select without Select Case");
+      if (!open.at(-1).statement.branches.length) fail("Select Case without a Case");
       target = open.pop().outer;
     } else if ((m = /^else\s*if\b(.+?)\bthen$/i.exec(text))) {
       if (!top("if")) fail("Else If without If");
@@ -119,11 +142,32 @@ function read(code) {
     } else target.push(simple(text, line));
   }
   if (open.length) {
-    const { line, kind } = open.at(-1).statement;
-    throw new Error(`Line ${line}: ${kind === "if" ? "If without Endif" : "For without Next"}`);
+    const { kind, statement } = open.at(-1);
+    const why = { if: "If without Endif", for: "For without Next", select: "Select Case without End Select" }[kind];
+    throw new Error(`Line ${statement.line}: ${why}`);
   }
   if (!lines[0].body.length && lines.length > 1) lines.shift();
   return { declared, functions, args, lines };
+}
+
+/** `Case 1, 3 To 5, Is > 8` of `Select Case X` → the condition that means the same. */
+function caseCondition(of, cases) {
+  const parts = [""]; // split at the commas outside brackets
+  let depth = 0;
+  for (const c of cases) {
+    depth += (c === "(") - (c === ")");
+    if (c === "," && !depth) parts.push("");
+    else parts[parts.length - 1] += c;
+  }
+  return parts
+    .map((x) => {
+      const part = x.trim();
+      const is = /^is\s*(<=|>=|<>|=|<|>)\s*(.+)$/i.exec(part);
+      if (is) return `(${of}) ${is[1]} (${is[2]})`;
+      const range = /^(.+?)\s+to\s+(.+)$/i.exec(part);
+      return range ? `((${of}) >= (${range[1]}) and (${of}) <= (${range[2]}))` : `(${of}) = (${part})`;
+    })
+    .join(" or ");
 }
 
 const COMPARISONS = new Set(["=", "<>", "<", ">", "<=", ">="]);
@@ -160,7 +204,7 @@ function simple(text, line) {
   if ((m = /^wait\s+(.+)$/i.exec(text))) return { kind: "wait", line, value: expression(m[1], line), text: m[1].trim() };
   if ((m = /^([A-Za-z_]\w*)\s*\[(.+?)\]\s*=\s*(.+)$/.exec(text)))
     return { kind: "set", line, names: [m[1]], at: expression(m[2], line), value: expression(m[3], line), text: m[3].trim() };
-  if ((m = /^turn\s+(on|off)\s+(.+)$/i.exec(text)))
+  if ((m = /^turn\s+(on|off)\s+(.+)$/i.exec(text.replace(/^turn\s+(.+?)\s+(on|off)$/i, "turn $2 $1"))))
     return {
       kind: "set",
       line,

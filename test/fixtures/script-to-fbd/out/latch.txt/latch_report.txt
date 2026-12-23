@@ -1,0 +1,30 @@
+script2fbd report - latch
+============================================================
+source : latch.txt
+checksum: added by the Menta editor when you save the program (File > Save)
+
+INPUTS (bind manually in EBO):
+  BI  Reset                  <- script in "Reset"
+  BI  Start                  <- script in "Start"
+OUTPUTS (bind manually in EBO):
+  BO  Run                    -> script out "Run"
+
+HOW TO LOAD IN EBO (tested on site): 1) WorkStation: create a NEW Function Block Program named "latch";
+  2) right-click it > Edit; 3) in the editor File > Open > "latch.aut" (next to this report); 4) File > Save, close;
+  5) bind the inputs/outputs below. EBO compiles on Save, so the program runs. (Importing the FBP_ XML alone
+  gives a program without compiled code - Compilation valid = False - which the server does not run.)
+  Test by forcing INPUTS only - a forced output keeps the forced value and hides the result.
+
+FORM: SIMPLIFIED - the script lines/Gotos were merged into one expression per value;
+      no line-number state machine. Checked against the script (see VERIFICATION).
+
+EXPRESSIONS:
+  Run                    = latch (changes in the same scan as the script; set = start, reset = reset&!start): a|(!b&c)   [a=Start, b=Reset, c=Run(prev scan)]
+
+VERIFICATION: script interpreter vs. generated block diagram, 600 random input changes, each held until
+  settled (incl. every limit value +/-), outputs compared on every scan: IDENTICAL outputs
+
+ASSUMPTIONS: FlowType Looping (a line repeats until Goto); Wait N holds the line N seconds (DELAY block).
+Not proven on a controller (the script engine and the diagram may differ): MOD of negative or fractional values,
+MOD 0 and division by 0 (taken as 0), SQRT/LN/LOG outside their range (taken as 0), and whether Wait N counts
+from the scan that reaches the Wait or the scan after it (taken as the scan after). See RULEBOOK section 12.

@@ -1,0 +1,53 @@
+script2fbd report - Heating Loop
+============================================================
+source : pid_loop.xml
+checksum: added by the Menta editor when you save the program (File > Save)
+
+INPUTS (bind manually in EBO):
+  BI  Enable                 <- script in "Enable"
+  RI  Setpt                  <- script in "Setpt"
+  RI  Supply                 <- script in "Supply"
+OUTPUTS (bind manually in EBO):
+  RO  Valve                  -> script out "Valve"
+
+HOW TO LOAD IN EBO (tested on site): 1) WorkStation: create a NEW Function Block Program named "Heating Loop";
+  2) right-click it > Edit; 3) in the editor File > Open > "Heating Loop.aut" (next to this report); 4) File > Save, close;
+  5) bind the inputs/outputs below. EBO compiles on Save, so the program runs. (Importing the FBP_ XML alone
+  gives a program without compiled code - Compilation valid = False - which the server does not run.)
+  Test by forcing INPUTS only - a forced output keeps the forced value and hides the result.
+NOT USED by the script (no block created): PID1Out
+
+FORM: MENTA PID BLOCK (PIDA) - the script function pidcalc() (line 7) became one PIDA block.
+  PIDA inputs : MV = Supply,  SP = Setpt,  Mode = a?1:3   [a=Enable]
+                (Mode 1 = control, 3 = output forced to UMin = 0 while the script switches the PID off)
+                TSg = start value block  D=1 ? C : 10*(B-A)   [A=MV, B=SP, C=PIDA output last scan, D=Mode last scan]
+                  first scan after switch-on: TSg = the script's start value (kP x error + bias, integral 0);
+                  afterwards: TSg = the PIDA's own last output (normal operation)
+                G/Ti/Td/DZ from tunable parameters (PVR):
+  PID_Gain     = 10   (script kP 0.1 x output range 100, reverse action / heating)
+  PID_Ti       = 10 s   (kP / kI = 10 s; the script runs the PID line in 100 % of the scans because of its Goto loop, so the effective time is longer)
+  PID_Td       = 0 s,   PID_DeadZone = 0
+  PIDA params  : ControlInt 0 (= program cycle), UMin 0, UMax 100, StrokeTime 0
+  Script bias 0 and the reset of InitialError / Integervalue are reproduced by the start value block;
+  while off, Mode 3 holds the output at 0 (= integral 0, the PIDA has no separate integral memory).
+  The PID gains can be tuned in WorkStation (PID_Gain, PID_Ti, PID_Td, PID_DeadZone) without editing the diagram.
+
+EXPRESSIONS:
+  PID1Mode               = a?1:3   [a=Enable]
+  Valve                  = PIDA output (0..100)
+  PID1Start (TSg)        = D=1?C:10*(B-A)   [A=MV, B=SP, C=PIDA last scan, D=Mode last scan]
+
+VERIFICATION: (1) logic around the PID (enable / off / scaling) vs. the script, 600 random input changes: IDENTICAL
+  (2) PIDA vs. the original pidcalc() with the MAU switched on/off and a moving temperature:
+      output 0 whenever the script turns the PID off: YES
+      output right after switch-on equals the script start value: YES (2 switch-ons, max difference 0.738 %)
+      same dynamics: mean difference 0.49 %, max 4.11 %; between limit hits the difference stays constant within 0.00 % (the script updates every 2nd scan).
+      The remaining difference appears after the output has been at 0 % or 100 %: the script freezes its integral
+      there and stays on the limit longer, the PIDA leaves the limit as soon as the trend reverses.
+      In closed loop both settle at the same valve position (integral action).
+
+ASSUMPTIONS: FlowType Looping (a line repeats until Goto); Wait N holds the line N seconds (DELAY block).
+Not proven on a controller (the script engine and the diagram may differ): MOD of negative or fractional values,
+MOD 0 and division by 0 (taken as 0), SQRT/LN/LOG outside their range (taken as 0), and whether Wait N counts
+from the scan that reaches the Wait or the scan after it (taken as the scan after). See RULEBOOK section 12.
+PIDA form: compared after the inputs settle; one-scan timing differences vs. the script are possible.

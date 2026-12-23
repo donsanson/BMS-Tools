@@ -387,6 +387,13 @@
   fill: var(--ink-500);
   font-size: 12px;
 }
+.pt-diagram .pt-page-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+.pt-page {
+  stroke: var(--line);
+}
 .pt-diagram .pt-type {
   fill: var(--ink-500);
   font-size: 10px;

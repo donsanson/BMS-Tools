@@ -4,6 +4,7 @@
 import { candidatesFor, FIRST_DAY } from "./candidates.js";
 import { runCase } from "./cases.js";
 import { explain } from "./explain.js";
+import { isSource, OUTPUTS } from "./points.js";
 import { createSimulator } from "./simulator.js";
 import { parseScript } from "./script-parser.js";
 
@@ -18,8 +19,6 @@ const PROGRAM_ERROR =
 /** Cases per input used to see whether the input changes an output. */
 const MOST_CASES_PER_INPUT = 50;
 const FORMULAS = new Set(["XPB", "XPR", "XPI"]);
-const SOURCES = new Set(["BI", "RI", "PVB", "PVR", "PVI"]);
-const OUTPUTS = new Set(["BO", "RO"]);
 
 /**
  * @typedef {{level: "Fail" | "Check" | "Info", text: string, where?: object, case?: number, time?: number}} Finding
@@ -105,7 +104,7 @@ function notConnected(program) {
     }
     return false;
   };
-  const sources = [...program.diagram.values()].filter((b) => SOURCES.has(b.type) && b.name);
+  const sources = [...program.diagram.values()].filter((b) => isSource(b) && b.name);
   return names.filter((name) => !sources.some((b) => b.name.toLowerCase() === name.toLowerCase() && reaches(b)));
 }
 
@@ -114,7 +113,7 @@ function unused(program, cases) {
   const candidates = candidatesFor(program);
   const names = [...program.inputs, ...program.settings].map((p) => p.name);
   const some = cases.slice(0, MOST_CASES_PER_INPUT);
-  const outcome = (c) => JSON.stringify(runCase(program, c).checks);
+  const outcome = (c) => JSON.stringify(runCase(program, c, { goals: [] }).checks);
   const before = some.map(outcome);
   return names.filter((name) => {
     const values = candidates.get(name.toLowerCase());

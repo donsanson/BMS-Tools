@@ -1,0 +1,16 @@
+Boolean Input Run_Cmd, Trip
+Boolean Output Fan, Lamp
+Numeric Output Count
+Numeric Prev
+If Trip Then
+  Turn Off Fan
+  Turn Lamp On
+Else If Run_Cmd Then
+  Turn On Fan
+  Set Lamp to Off
+Else
+  Fan = Off
+  Lamp = Off
+Endif
+If Fan and Prev = 0 Then Count = Count + 1
+Prev = Fan

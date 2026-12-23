@@ -1,0 +1,13 @@
+Numeric Input Temp
+Boolean Output Heat
+Numeric Output Hours
+Numeric Public Ready, Setpoint, Runtime
+If Ready = 0 Then
+  Setpoint = 21
+  Ready = 1
+Endif
+If Setpoint <= 0 Then Setpoint = 21
+If Temp < Setpoint - 0.5 Then Heat = On
+If Temp > Setpoint + 0.5 Then Heat = Off
+If Heat Then Runtime = Runtime + Scan
+Hours = Runtime / 3600

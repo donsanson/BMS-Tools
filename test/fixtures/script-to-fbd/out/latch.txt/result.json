@@ -1,0 +1,11 @@
+{
+  "functions": [],
+  "programs": [
+    {
+      "name": "latch",
+      "key": "latch",
+      "form": "simple",
+      "mismatches": []
+    }
+  ]
+}

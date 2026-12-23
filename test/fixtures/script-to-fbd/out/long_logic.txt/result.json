@@ -1,0 +1,11 @@
+{
+  "functions": [],
+  "programs": [
+    {
+      "name": "long_logic",
+      "key": "longlogic",
+      "form": "simple",
+      "mismatches": []
+    }
+  ]
+}

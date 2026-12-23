@@ -24,6 +24,8 @@ const PATHS = {
   pause: '<path d="M9 5v14M15 5v14"/>',
   step: '<path d="M6 5l9 7-9 7z"/><path d="M18 5v14"/>',
   flow: '<rect x="3" y="4" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/><path d="M10 7h4a3 3 0 013 3v4"/>',
+  blocks:
+    '<path d="M3 6h6M3 10h4M3 14h6"/><rect x="14" y="4" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/><path d="M17.5 10v4"/>',
   plus: '<path d="M12 6v12M6 12h12"/>',
   minus: '<path d="M6 12h12"/>',
 };

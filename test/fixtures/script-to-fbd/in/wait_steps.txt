@@ -1,0 +1,9 @@
+Boolean Input Demand
+Boolean Output Pump
+Off_Line:
+Pump = Off
+If Demand Then Goto Start_Line
+Start_Line:
+Wait 3
+Pump = On
+If not Demand Then Goto Off_Line

@@ -117,7 +117,7 @@ export function compareVersions(before, after, beforeExploration, afterExplorati
     };
   };
   for (const [i, c] of cases.entries()) {
-    const d = firstDifference(runCase(before, rename(c, before)), runCase(after, rename(c, after)), slack);
+    const d = firstDifference(runCase(before, rename(c, before), { goals: [] }), runCase(after, rename(c, after), { goals: [] }), slack);
     if (d) return { result: "Different", cases: cases.length, first: { case: i, testCase: c, ...d } };
   }
   const changed = before.settings

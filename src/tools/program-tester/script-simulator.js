@@ -74,9 +74,10 @@ const MOST_STEPS = 10000;
  * @param {{start?: Date, probe?: Function, fresh?: boolean}} [options] clock time of the first cycle;
  *   `probe(line, index, kind, a, b)` hears each comparison of an If condition, then the
  *   condition itself as `(line, -1, "if", 1 or 0)`; `fresh`: outputs and
- *   own variables start at 0 (see `createSimulator`)
+ *   own variables start at 0 (see `createSimulator`); `waitFromNext`: a Wait counts from the cycle after the one
+ *   that reaches it (the S2FB converter's reading; which of the two a controller does is not known)
  */
-export function createScriptSimulator(program, { start = new Date(), probe, fresh = false } = {}) {
+export function createScriptSimulator(program, { start = new Date(), probe, fresh = false, waitFromNext = false } = {}) {
   if (program.problem) throw new Error(program.problem);
   const script = parseScript(program.code);
   if (script.args.length) throw new Error("This is a script function: it runs inside the programs that call it.");
@@ -335,7 +336,7 @@ export function createScriptSimulator(program, { start = new Date(), probe, fres
     try {
       const end = execute(body, { values, passed: 0, depth: 0 }, resume);
       error = "";
-      if (end?.path) waiting = { until: time + end.wait * 1000, path: end.path };
+      if (end?.path) waiting = { until: time + (waitFromNext ? cycle : 0) + end.wait * 1000, path: end.path };
       if (end?.label) {
         const next = labels.get(key(end.label));
         if (next === undefined) throw new Error(`there is no line "${end.label}"`);

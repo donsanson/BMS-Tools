@@ -1,0 +1,3 @@
+Numeric Input A, B
+Numeric Output Y
+Y = A^B

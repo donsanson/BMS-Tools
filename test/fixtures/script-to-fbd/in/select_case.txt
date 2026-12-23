@@ -1,0 +1,14 @@
+Numeric Input Mode, Level
+Numeric Output Speed
+Select Case Mode
+  Case 0
+    Speed = 0
+  Case 1, 2
+    Speed = Level * 10
+  Case 3 To 5
+    Speed = 50
+  Case Is > 8
+    Speed = 100
+  Case Else
+    Speed = 25
+End Select

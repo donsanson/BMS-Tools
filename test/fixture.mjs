@@ -45,6 +45,7 @@ const TYPES = [
  * meterIp, meterFolder (type); functionCode; external (the trend log reads another server);
  * logEnabled, programEnabled, alarmDisabled, ioOverride (booleans; null = stored without a value);
  * logRate (transfer rate), logDelta (delta filter); bacnet ({ property: value } of a BACnet value);
+ * diagram (text of an .aut: adds the Function Block program "Pump control", its input Run bound to PT-01);
  * user (account name), permission (name of a permission of that user); timeZone; appDescr (description of the Application folder)
  */
 export async function makeBackup(env, v) {
@@ -147,6 +148,19 @@ export async function makeBackup(env, v) {
     obj(meter, v.meterFolder ?? "modbus.folder.SlaveFolder", "Points");
   }
   if (v.functionCode) obj(app, `${udtType}fn`, "Range");
+  if (v.diagram) {
+    db.run(
+      "insert into ObjectType(Id,Name,DisplayName,Base) values (30,'menta.Program','Function Block Program',''),(31,'udt.fbd1','','menta.Program')",
+    );
+    db.run("insert into ObjectTypeAncestor(ChildId,AncestorId) values (31,30)");
+    const pump = obj(app, "udt.fbd1", "Pump control");
+    const run = prop(pump, "Run", 6, "system.pt.Float", 65537, 0, null, null, null);
+    db.run("insert into BindingEntry(SubjectId,SubjectPropertyId,TargetId,TargetProperty,Disabled) values (?,?,?,'Value',0)", [
+      pump,
+      run,
+      pt,
+    ]);
+  }
   if (v.bacnet) {
     const point = obj(app, "bacnet.point.analog.Value", "BV-01");
     for (const [name, value] of Object.entries(v.bacnet)) prop(point, name, 6, "system.pt.Double", 65537, 5, null, value, null);
@@ -189,6 +203,10 @@ export async function makeBackup(env, v) {
   const folder = udtType.startsWith("private.") ? "UDT/pr/private/" : "UDT/pu/udt/x/";
   zip.file(`${folder}${stem}.xml`, typeXml(udtType, "script.Program", v.script));
   if (v.functionCode) zip.file(`${folder}${stem}fn.xml`, typeXml(`${udtType}fn`, "script.Function", v.functionCode));
+  if (v.diagram) {
+    zip.file("UDT/pu/udt/x/fbd1.xml", '<ObjectType Name="udt.fbd1" Base="menta.Program"></ObjectType>');
+    zip.file("UDT/pu/udt/x/fbd1___AutFile.cdata", v.diagram);
+  }
   db.close();
   return zip.generateAsync({ type: "uint8array" });
 }

@@ -1,0 +1,36 @@
+# An example fan with invented values: start, stop, run latch and proving.
+Program: Fan_Start_Stop
+About: Fan start and stop with a run latch
+
+Start_Request = BI
+Supply_Run    = BI
+Exhaust_Run   = BI
+Temp_Valid    = BI
+Fault_Latched = BI
+Permissive_OK = BI
+Room_Temp     = RI
+Speed_Cmd     = RI
+
+# start
+Any_Run       = XPB {a|b} <- Supply_Run, Exhaust_Run
+Busy          = XPB {a|b} <- Run_Cmd, Any_Run
+Not_Busy      = NOT <- Busy
+Restart_OK    = DELAY (45,0) <- Not_Busy
+Set           = XPB {a&b&!c} <- Start_Request, Restart_OK, Reset
+
+# stop
+Cold          = XPB {A<21} <- Room_Temp
+Cold_Valid    = AND <- Temp_Valid, Cold
+Stop_Delay    = DELAY (240,0) <- Cold_Valid
+Min_Run       = DELAY (420,0) <- Run_Cmd
+Low_Speed     = XPB {A<35} <- Speed_Cmd
+Normal_Stop   = XPB {a&b&c} <- Stop_Delay, Min_Run, Low_Speed
+Reset         = XPB {a|b|!c} <- Normal_Stop, Fault_Latched, Permissive_OK
+Run_Cmd       = SR <- S:Set, R:Reset
+
+# proving and outputs
+Not_Stopped   = XPB {!a&b} <- Run_Cmd, Any_Run
+Stop_Proving  = DELAY (20,0) <- Not_Stopped
+Fan_Start     = BO <- Run_Cmd
+Stop_Failure  = BO <- Stop_Proving
+Standby       = BO <- Not_Busy

@@ -6,6 +6,7 @@ import { runCase } from "./cases.js";
 import { listGoals } from "./goals.js";
 import { compileFormula } from "./formula.js";
 import { NEXT_CYCLE, TIMED } from "./memory.js";
+import { isSource } from "./points.js";
 import { createSimulator, upstream } from "./simulator.js";
 import { comparisonsOf, parseScript } from "./script-parser.js";
 import { statementsOf } from "./goals.js";
@@ -39,7 +40,6 @@ const OUTSIDE_ABOVE = 1_000;
 const MOST_DISAGREE = 65_536;
 /** Reasons that do not depend on values: the block cannot run at all. */
 const CANNOT_RUN = /not supported|not connected|inputs connected|depends on itself/;
-const SOURCES = new Set(["BI", "RI", "PVB", "PVR", "PVI"]);
 const FORMULAS = new Set(["XPB", "XPR", "XPI"]);
 
 const key = (name) => name.toLowerCase();
@@ -309,7 +309,7 @@ export function explore(program, { mostCycles = MOST_CYCLES, patience = PATIENCE
   /** Inputs and settings a decision depends on. */
   function namesFor(where) {
     if (program.kind === "Script") return namesInCondition(where);
-    return [...upstream(program.diagram, program.diagram.get(where))].filter((b) => SOURCES.has(b.type) && b.name).map((b) => b.name);
+    return [...upstream(program.diagram, program.diagram.get(where))].filter((b) => isSource(b) && b.name).map((b) => b.name);
   }
 
   function direct(goal) {
@@ -560,7 +560,7 @@ export function explore(program, { mostCycles = MOST_CYCLES, patience = PATIENCE
     let faultCycles = 0;
     const affordable = (c) => faultRuns < MOST_RUNS && faultCycles + 2 * length(c) <= mostCycles;
     const timeline = (p, c) => {
-      const r = runCase(p, c);
+      const r = runCase(p, c, { goals: [] });
       faultRuns++;
       faultCycles += r.cycles;
       return JSON.stringify(r.timeline);

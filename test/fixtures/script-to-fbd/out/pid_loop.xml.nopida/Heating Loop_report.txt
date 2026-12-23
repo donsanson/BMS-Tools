@@ -1,0 +1,37 @@
+script2fbd report - Heating Loop
+============================================================
+source : pid_loop.xml
+checksum: added by the Menta editor when you save the program (File > Save)
+
+INPUTS (bind manually in EBO):
+  BI  Enable                 <- script in "Enable"
+  RI  Setpt                  <- script in "Setpt"
+  RI  Supply                 <- script in "Supply"
+OUTPUTS (bind manually in EBO):
+  RO  Valve                  -> script out "Valve"
+
+HOW TO LOAD IN EBO (tested on site): 1) WorkStation: create a NEW Function Block Program named "Heating Loop";
+  2) right-click it > Edit; 3) in the editor File > Open > "Heating Loop.aut" (next to this report); 4) File > Save, close;
+  5) bind the inputs/outputs below. EBO compiles on Save, so the program runs. (Importing the FBP_ XML alone
+  gives a program without compiled code - Compilation valid = False - which the server does not run.)
+  Test by forcing INPUTS only - a forced output keeps the forced value and hides the result.
+
+FORM: SIMPLIFIED - the script lines/Gotos were merged into one expression per value;
+      no line-number state machine. Checked against the script (see VERIFICATION).
+
+EXPRESSIONS:
+  T1                     = 0.1*(A-B)+0.01*C   [A=Setpt, B=Supply, C=T2]
+  T2                     = A+(B-C)   [A=Int1(prev scan), B=Setpt, C=Supply]
+  T3                     = 1<A?1:A   [A=T1]
+  Int1                   = a?((B>1)|(B<0)?C-(D-E):C):0   [a=Enable, B=T1, C=T2, D=Setpt, E=Supply]
+  Valve                  = a?(0>B?0:B)*100:0   [a=Enable, B=T3]
+  (T1, T2 ... are intermediate blocks for sub-expressions that are shared or too long)
+USER FUNCTIONS inlined from the export: pidcalc (arguments written by a function are passed back to the caller)
+
+VERIFICATION: script interpreter vs. generated block diagram, 600 random input changes, each held until
+  settled (incl. every limit value +/-), outputs compared on every scan: IDENTICAL outputs
+
+ASSUMPTIONS: FlowType Looping (a line repeats until Goto); Wait N holds the line N seconds (DELAY block).
+Not proven on a controller (the script engine and the diagram may differ): MOD of negative or fractional values,
+MOD 0 and division by 0 (taken as 0), SQRT/LN/LOG outside their range (taken as 0), and whether Wait N counts
+from the scan that reaches the Wait or the scan after it (taken as the scan after). See RULEBOOK section 12.

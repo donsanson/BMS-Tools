@@ -1,0 +1,10 @@
+Program: Fan_Speed
+Run_Proven = BI
+Room_Temp  = RI
+Min_Speed  = PVR (35)
+Zero       = PVR (0)
+Profile    = XPR {A>=28?100:(A>=27?85:(A>=26?70:(A>=25?55:(A>=24?45:35))))} <- Room_Temp
+Selected   = XPR {a?B:C} <- Run_Proven, Profile, Min_Speed
+Ramp       = RAMP (1) <- Selected
+Speed      = XPR {a?B:C} <- Run_Proven, Ramp, Zero
+Speed_Cmd  = RO <- Speed
