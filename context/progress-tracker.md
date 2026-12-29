@@ -40,6 +40,7 @@ Update this file after every meaningful implementation change.
 - Unit 23, step 2 — Programs from a drawing (2026-12-23, same branch, not committed): a text list of blocks and wires becomes a checked `.aut` with picture and report; the Program Tester opens `.aut` files; both fan sheets rebuilt from lists behave the same as the programs made by hand; every block type opened in the editor, and all but the clocks calculated the same there. Step 3 (the other blocks) waits for the user.
 
 - Unit 22, step B — Screenshots of the Menta editor (2026-12-23): plain scripts, no AI. Every block type, letter and wire read from pixels; what is not certain is asked in a window next to the picture, and the result is a list as in unit 23. Compared with their `.aut`: 22 made-up diagrams, no silent difference. Left: try it on a second computer.
+- Unit 24 — Upgrade Validator: audit (2026-12-29): ten kinds of fault passed unseen (added binding, long numbers, dates, entered program inputs, new switches, changed forces, access rights, empty content, other defaults, server names with an underscore); each has a test with its harmless twin. The open items of nine real upgrades did not change.
 
 ## In Progress
 

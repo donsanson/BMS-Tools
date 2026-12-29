@@ -25,7 +25,9 @@ export function checkPair(before, after) {
       differentServers: false,
     };
   const warnings = [];
-  const differentServers = !!before.serverName && !!after.serverName && before.serverName !== after.serverName;
+  // The marker writes both a folder below Servers and an underscore in a name as "_": "West_AS1" can be "AS1".
+  const [x, y] = [before.serverName, after.serverName];
+  const differentServers = !!x && !!y && x !== y && !x.endsWith(`_${y}`) && !y.endsWith(`_${x}`);
   if (differentServers)
     warnings.push(
       `The server names differ (${before.serverName} and ${after.serverName}). Check that both backups are of the same server.`,

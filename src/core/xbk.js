@@ -30,8 +30,10 @@ function parseMarkers(names, info) {
       const m = raw.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/);
       info.backupTime = m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]} UTC` : raw;
     } else if (n.endsWith(".servername")) {
-      info.serverPath = strip(".servername").replace(/_/g, "/");
-      info.serverName = info.serverPath.replace(/\/+$/, "").split("/").pop();
+      // "_Site_Servers_AS_1" or, standing alone, "_AS_1": a name may hold underscores itself.
+      const [, site, name] = strip(".servername").match(/^_?(?:(.+?)_Servers_)?(.*?)_*$/);
+      info.serverPath = site ? `/${site}/Servers/${name}` : `/${name}`;
+      info.serverName = name;
     } else if (n.endsWith(".servertype")) info.serverType = strip(".servertype");
     else if (n.endsWith(".serverserialnr")) info.serial = strip(".serverserialnr");
   }

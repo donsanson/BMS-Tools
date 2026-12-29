@@ -117,6 +117,33 @@ const FAULTS = {
     "Disabled in new",
     "High",
   ],
+  "binding added to a variable that was there": [
+    (db, t) => {
+      const o = t.valued().find((x) => x.type.startsWith("server.point.") && !t.bound.has(x.id));
+      const source = t.leaf(/^io\.point\./);
+      return t.run(o, () => [
+        `insert into BindingEntry(SubjectId,SubjectPropertyId,TargetId,TargetProperty,Disabled)
+           select ObjectInstanceId, Id, ${source.id}, 'Value', 0 from PropertyInstance where ObjectInstanceId=? and Name='Value'`,
+        [o.id],
+      ]);
+    },
+    "bindings",
+    "Only in new",
+    "Medium",
+  ],
+  "user put in another group": [
+    (db, t) => {
+      const [[id]] = rows(db, "select ObjectInstanceId from PropertyInstance where Name='GroupMembership'").filter(([i]) => t.pathOf(i));
+      db.run(
+        "update PropertyInstance set StringValue=replace(StringValue,'Groups/','Groups/X') where ObjectInstanceId=? and Name='GroupMembership'",
+        [id],
+      );
+      return t.pathOf(id);
+    },
+    "properties",
+    "Mismatch",
+    "Medium",
+  ],
 };
 
 function targets(db, oldSnap, newSnap) {
@@ -133,6 +160,7 @@ function targets(db, oldSnap, newSnap) {
   return {
     shared,
     run,
+    pathOf: (id) => newSnap.byId.get(id)?.path,
     bound: new Set(rows(db, "select SubjectId from BindingEntry").flat()),
     leaf: (type) => all.find((o) => type.test(o.type) && !parents.has(o.id)),
     remove: (o) => run(o, () => ["delete from ObjectInstance where Id=?", [o.id]]),

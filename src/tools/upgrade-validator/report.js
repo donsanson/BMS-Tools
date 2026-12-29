@@ -106,7 +106,7 @@ function addChecklistSheets(wb, result) {
   r++;
   const notes = [
     `Evaluated automatically from the backups: before = ${result.old.fileName} (${result.old.backupTime}), after = ${result.new.fileName} (${result.new.backupTime}).`,
-    'OK = identical / complete. NOK = open action, see remark. Site test = cannot be proven from a backup. N/A = not used on this server or not compared, see remark. Evidence for every item is on the "Checklist Evidence" sheet.',
+    'OK = identical / complete. NOK = open action, see remark. Site test = cannot be proven from a backup. N/A = not used on this server. Not checked = an option was off, see remark. Evidence for every item is on the "Checklist Evidence" sheet.',
   ];
   for (const n of notes) {
     ws.mergeCells(`A${r}:E${r}`);
@@ -307,7 +307,7 @@ function addSummarySheet(wb, result, includeMatches) {
     [
       "A",
       "F",
-      "System folder: objects of the platform itself (licences, LonWorks profiles, ...). They change with the version and do not count in the result; a lost user account does.",
+      "Low and Info open no item: they are on the detail sheets. System folder: objects of the platform itself (licences, LonWorks profiles, ...). They change with the version and do not count in the result; a lost user account does.",
       { color: BRAND.muted },
     ],
   ]);
@@ -378,6 +378,7 @@ export async function buildWorkbook(result, ExcelJS, opts = {}) {
     "Issues",
     [
       { header: "Severity", key: "severity", width: 11 },
+      { header: "Check list item", key: "checkItem", width: 10 },
       { header: "Area", key: "section", width: 11 },
       { header: "Category", key: "category", width: 20 },
       { header: "Path", key: "path", width: 55 },
@@ -564,7 +565,9 @@ export async function buildWorkbook(result, ExcelJS, opts = {}) {
 export function issueRows(result) {
   const issues = [];
   const add = (section, rows, map) => {
-    for (const r of rows) if (!["OK", "Info"].includes(r.severity)) issues.push({ section, ...map(r), severity: r.severity });
+    for (const r of rows)
+      if (!["OK", "Info"].includes(r.severity))
+        issues.push({ section, ...map(r), checkItem: (r.items || []).join(", "), severity: r.severity });
   };
   add("Object", result.objects, (r) => ({
     category: r.category,

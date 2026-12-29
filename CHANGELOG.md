@@ -4,6 +4,28 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-29
+
+### Fixed
+
+- **Upgrade Validator** now reports faults that passed unseen before:
+  - a binding added to an object that was there before the upgrade (item 18), also when it hid a changed setpoint;
+  - a difference in the last digits of a long whole number, such as a BACnet instance number;
+  - a changed start or stop date of a log;
+  - another entered value on a program input that no binding writes (item 8);
+  - an object switched off after the upgrade when the old backup did not hold the switch;
+  - a force to another value on BACnet, Modbus and other objects;
+  - a user in another group and a permission with other rights (item A5);
+  - a program or graphic without content in both backups, which was called identical.
+- **Upgrade Validator** shows, as Low, a setting that was never set and has another default in the new version.
+- Server names with an underscore are read whole.
+- **Upgrade Validator, report**: the evidence lists every object of an item; before, lists stopped at 25 lines and programs at 60 without saying so. Changed and missing programs come first.
+- **Upgrade Validator, report**: a check an option left out is "Not checked" instead of "N/A".
+
+### Added
+
+- **Upgrade Validator, report**: the check list item of each finding on the Issues sheet; whether a broken binding was already broken before the upgrade; which bindings use a missing object; the new IP address and port of a device that became a TCP device.
+
 ## [2.9.0] - 2026-12-29
 
 ### Added

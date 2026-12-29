@@ -26,6 +26,7 @@ Units in build order. Each has a spec in this folder; implement only against its
 | 21 | Script to Function Block | The S2FB converter as a BMS Tools tool: same files as the desktop converter 1.3.0, self-tested in the Program Tester's simulators, zip download (`21-script-to-fbd.md`) | 19, 20 | Built 2026-12-23, not committed |
 | 22 | Function blocks from a picture and other sources | What can be read from `.aut`, XML, backups, editor screenshots, PDFs and photos, measured; approaches (`22-diagram-from-picture.md`) | 21 | Steps A and B (screenshots of the Menta editor) built 2026-12-23. Photos, PDFs and drawings: as a list (unit 23) |
 | 23 | Every block of the Menta editor, and programs from a drawing | Only blocks the editor of EBO has: list, real use, steps (`23-menta-blocks.md`) | 19, 21, 22 | Steps 1 to 3 built 2026-12-23, not committed; only OPT is left out |
+| 24 | Upgrade Validator: audit | Ten faults that passed unseen are now named in the check list (`24-upgrade-validator-audit.md`) | 14, 18 | Published 2026-12-29 in 2.10.0 |
 | 16 | Binding Studio: validation modes and export clarity | Check an existing system / bind / verify after binding against the package manifest; export guidance on screen; export test matrix (see `../working-with-claude.md` → Waiting) | 13 | Requested, spec not written |
 
 Scaling requirements for units 09–11 are recorded in `../architecture.md` ("Scaling plan") and must be designed in before those units start.

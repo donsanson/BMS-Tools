@@ -9,7 +9,7 @@
 
 import { sevRank } from "../../core/util.js";
 
-export const STATUS = Object.freeze({ OK: "OK", NOK: "NOK", NA: "N/A", SITE: "Site test" });
+export const STATUS = Object.freeze({ OK: "OK", NOK: "NOK", NA: "N/A", SITE: "Site test", OFF: "Not checked" });
 
 /** Anything stored for the logins of the server (`/System/Domains/...`): users, groups, their permissions and settings. */
 export const isAccount = (r) => /^\/System\/Domains\//.test(r.path || r.newPath) && /^account\./.test(r.oldType || r.newType);
@@ -67,7 +67,7 @@ function context(result) {
   };
 }
 
-// Why an item is N/A because of an option (also in the Summary, see outcome.js).
+// Why an item is not checked because of an option (also in the Summary, see outcome.js).
 const VALUES_OFF = 'Not compared: "Compare stored values" was off.';
 const SYSTEM_OFF = 'Not compared: "Include the System folder" was off.';
 
@@ -78,16 +78,16 @@ const switchedText = (rows, what) => (rows.length ? ` OPEN: ${what} after the up
 const shortType = (t) => t.split(".").pop();
 const BINDING_PROBLEMS = ["Missing in new", "Source changed", "Disabled in new"];
 const bindingProblems = (rows) => rows.filter((b) => BINDING_PROBLEMS.includes(b.status));
-const pointNames = (rows, max = 6) => {
-  const names = [...new Set(rows.map((b) => leaf(b.subject)))];
+/** The first names; the evidence holds all of them. */
+const someNames = (paths, max = 6) => {
+  const names = [...new Set(paths.map(leaf))];
   return names.slice(0, max).join(", ") + (names.length > max ? "…" : "");
 };
+const pointNames = (rows) => someNames(rows.map((b) => b.subject));
 const ioBinding = (b) => b.subject.startsWith("/IO Bus") || /(^|\n)\/IO Bus\//.test(b.oldSource);
-const describe = (rows, fmt, max = 25) =>
-  rows
-    .slice(0, max)
-    .map(fmt)
-    .concat(rows.length > max ? [`… and ${rows.length - max} more`] : []);
+// Never cut here: the report refers to the evidence for all of them (the screen shows the first ones).
+const describe = (rows, fmt) => rows.map(fmt);
+const programLine = (p) => `${p.path}: ${p.status}${p.details ? ` (${p.details.split("\n")[0]})` : ""}`;
 const propLine = (p) => `${p.path} · ${p.label || p.property}: ${p.oldValue} → ${p.newValue}`;
 const bindLine = (b) => `${b.subject} · ${b.property}: ${b.oldSource || "(none)"} → ${b.newSource || "(none)"} [${b.status}]`;
 
@@ -105,6 +105,8 @@ function modbusItem(ctx, filterProps, what) {
   // A device of another type (serial → TCP): open in each item that reads a setting it did not have before.
   const fresh = rows.filter((p) => p.status === "Only in new" && typeChanged.some((r) => r.newPath === p.path));
   const devices = typeChanged.filter((r) => fresh.some((p) => p.path === r.newPath));
+  const address = (r) =>
+    fresh.filter((p) => p.path === r.newPath && /^(IPAddress|IPPort)$/.test(p.property)).map((p) => `${p.property} ${p.newValue}`);
   if (!rows.length && !c.missing.length)
     return { status: STATUS.NA, remark: `${what}: nothing set in either backup (type defaults).`, evidence: [] };
   const status = bad.length || c.missing.length || devices.length ? STATUS.NOK : STATUS.OK;
@@ -114,7 +116,7 @@ function modbusItem(ctx, filterProps, what) {
       `${what}: ${plural(rows.length, "setting")} compared, ${bad.length} different` +
       (c.missing.length ? `; ${plural(c.missing.length, "Modbus object")} missing.` : ".") +
       (devices.length
-        ? ` OPEN: device type changed: ${devices.map((r) => `${leaf(r.newPath)} (${shortType(r.oldType)} → ${shortType(r.newType)})`).join(", ")}; check its new settings.`
+        ? ` OPEN: device type changed: ${devices.map((r) => `${leaf(r.newPath)} (${[`${shortType(r.oldType)} → ${shortType(r.newType)}`, ...address(r)].join(", ")})`).join(", ")}; check its new settings.`
         : ""),
     evidence: [
       ...describe(c.missing, (r) => `Missing: ${r.path}`),
@@ -143,7 +145,7 @@ export const CHECKLIST = [
       const version = `Version ${old.revision} → ${after.revision}.${hw}`;
       if (!options.includeServer)
         return {
-          status: STATUS.NA,
+          status: STATUS.OFF,
           remark: `Not compared: "Compare server settings" was off (network, time zone, Enterprise Server path). ${version}`,
           evidence: [],
         };
@@ -326,24 +328,33 @@ export const CHECKLIST = [
     no: 8,
     group: "Program",
     text: "Ensure all programs and bindings",
-    action: "Restore the old code or binding, or confirm the change; switch the program on again.",
+    action: "Restore the old code, binding or entered value, or confirm the change; switch the program on again.",
     evaluate(ctx) {
       const progs = ctx.result.programs.filter((p) => p.category === "Function Block Programs" || p.category === "Script Programs");
       const bad = progs.filter((p) => p.status !== "Identical");
       const pb = ctx.byCat(ctx.bindings, "Function Block Programs", "Script Programs");
       const before = pb.filter((b) => b.oldSource),
         badB = bindingProblems(pb),
-        off = switched(ctx, "Function Block Programs", "Script Programs");
+        off = switched(ctx, "Function Block Programs", "Script Programs"),
+        entered = ctx.byCat(ctx.props, "Function Block Programs", "Script Programs").filter((p) => p.entered && isIssue(p.severity));
       const fb = progs.filter((p) => p.category === "Function Block Programs").length;
       return {
-        status: bad.length || badB.length || off.length ? STATUS.NOK : progs.length ? STATUS.OK : STATUS.NA,
-        remark: `${plural(fb, "function block program")} and ${plural(progs.length - fb, "script program")}: ${progs.length - bad.length} identical, ${bad.length} different/missing. ${before.length - badB.length}/${before.length} program bindings kept.${switchedText(off, "switched off")}`,
+        status: bad.length || badB.length || off.length || entered.length ? STATUS.NOK : progs.length ? STATUS.OK : STATUS.NA,
+        remark: `${plural(fb, "function block program")} and ${plural(progs.length - fb, "script program")}: ${progs.length - bad.length} identical, ${bad.length} different/missing. ${before.length - badB.length}/${before.length} program bindings kept.${switchedText(off, "switched off")}${
+          entered.length
+            ? ` OPEN: entered input values different: ${entered
+                .slice(0, 6)
+                .map((p) => `${leaf(p.path)} ${p.label || p.property} ${p.oldValue} → ${p.newValue}`)
+                .join(", ")}${entered.length > 6 ? "…" : ""}.`
+            : ""
+        }`,
         evidence: [
-          ...progs.map((p) => `${p.path}: ${p.status}${p.details ? ` (${p.details.split("\n")[0]})` : ""}`).slice(0, 60),
+          ...describe([...bad, ...progs.filter((p) => !bad.includes(p))], programLine),
           ...describe(badB, bindLine),
           ...describe(off, propLine),
+          ...describe(entered, propLine),
         ],
-        rows: [...bad, ...badB, ...off],
+        rows: [...bad, ...badB, ...off, ...entered],
         filter: { tab: "programs" },
       };
     },
@@ -520,6 +531,7 @@ export const CHECKLIST = [
       const moved = ctx.bindings.filter((b) => b.status === "Source changed");
       const disabled = ctx.bindings.filter((b) => /disabled after the upgrade/i.test(b.notes));
       const update = ctx.bindings.filter((b) => /Update settings changed/.test(b.notes));
+      const added = ctx.bindings.filter((b) => b.addedToKept);
       const unresolved = ctx.bindings.filter(
         (b) => /unresolved/i.test(b.status) || /does not resolve|unresolved before and after/i.test(b.notes),
       );
@@ -530,23 +542,31 @@ export const CHECKLIST = [
       const servers = new Map();
       for (const b of external)
         for (const m of (b.newSource || b.oldSource).matchAll(/\[([^\]]+)\]/g)) servers.set(m[1], (servers.get(m[1]) || 0) + 1);
+      // Broken before the upgrade too, or by it: the engineer has to know which.
+      const known = unresolved.filter((b) => /unresolved before and after/i.test(b.notes));
+      const broken = unresolved.filter((b) => !known.includes(b));
       const externalOpen = ctx.leftEnterprise && external.length;
       const parts = [`${lost.length} bindings lost in the upgrade.`];
       if (moved.length) parts.push(`${plural(moved.length, "binding")} re-pointed to another source (${pointNames(moved)}).`);
       if (disabled.length) parts.push(`${plural(disabled.length, "binding")} disabled after the upgrade (${pointNames(disabled)}).`);
       if (update.length) parts.push(`${plural(update.length, "binding")} with other update settings (${pointNames(update)}).`);
-      if (unresolved.length)
+      if (added.length)
         parts.push(
-          `${plural(unresolved.length, "binding")} point to objects that do not exist (${[...new Set(unresolved.map((b) => leaf(b.subject)))].slice(0, 6).join(", ")}).`,
+          `${plural(added.length, "binding")} added to ${added.length === 1 ? "an object that was" : "objects that were"} there before the upgrade (${pointNames(added)}).`,
         );
+      for (const [rows, when] of [
+        [broken, "new after the upgrade"],
+        [known, "already so before the upgrade"],
+      ])
+        if (rows.length)
+          parts.push(
+            `${plural(rows.length, "binding")} ${rows.length === 1 ? "points to an object that does" : "point to objects that do"} not exist, ${when} (${pointNames(rows)}).`,
+          );
       // A missing folder is listed with everything below it: name only the objects at the end.
       const ends = refs.filter((r) => !refs.some((x) => x.path.startsWith(`${r.path}/`)));
       if (ends.length)
         parts.push(
-          `${plural(ends.length, "reference")} to objects that do not exist (${ends
-            .map((r) => leaf(r.path))
-            .slice(0, 6)
-            .join(", ")}${ends.length > 6 ? "…" : ""}).`,
+          `${plural(ends.length, "reference")} to objects that do not exist, ${ends.filter((r) => r.used).length} used by a binding (${someNames(ends.map((r) => r.path))}).`,
         );
       if (external.length)
         parts.push(
@@ -554,7 +574,14 @@ export const CHECKLIST = [
         );
       return {
         status:
-          lost.length || moved.length || disabled.length || update.length || unresolved.length || refs.length || externalOpen
+          lost.length ||
+          moved.length ||
+          disabled.length ||
+          update.length ||
+          added.length ||
+          unresolved.length ||
+          refs.length ||
+          externalOpen
             ? STATUS.NOK
             : STATUS.OK,
         remark:
@@ -564,11 +591,12 @@ export const CHECKLIST = [
           ...describe(moved, bindLine),
           ...describe(disabled, bindLine),
           ...describe(update, (b) => `${b.subject} · ${b.property}: ${b.notes}`),
+          ...describe(added, bindLine),
           ...describe(unresolved, bindLine),
-          ...describe(refs, (r) => `Unresolved reference: ${r.path} [${r.status}]`),
+          ...describe(ends, (r) => `Unresolved reference: ${r.path} [${r.status}] ${r.notes}`),
           ...describe(external, bindLine),
         ],
-        rows: [...lost, ...moved, ...disabled, ...update, ...unresolved, ...refs],
+        rows: [...lost, ...moved, ...disabled, ...update, ...added, ...unresolved, ...refs],
         filter: { tab: "bindings", query: "" },
       };
     },
@@ -622,7 +650,7 @@ export const ADDITIONAL = [
     text: "Entered setpoints (values not written by a binding)",
     action: "Confirm each new setpoint with the operator, or enter the old value.",
     evaluate(ctx) {
-      if (!ctx.result.options.includeVariables) return { status: STATUS.NA, remark: VALUES_OFF, evidence: [] };
+      if (!ctx.result.options.includeVariables) return { status: STATUS.OFF, remark: VALUES_OFF, evidence: [] };
       const sp = ctx
         .byCat(ctx.props, "Values")
         .filter((p) => p.property === "Value" && !p.bound && p.oldSource !== "default" && !/^(<null>|<empty>)$/.test(p.oldValue));
@@ -663,24 +691,33 @@ export const ADDITIONAL = [
   {
     no: "A5",
     group: "Additional",
-    text: "User accounts and groups are still there",
-    action: "Create the missing users, groups or permissions again.",
+    text: "User accounts and groups are still there, with the same access rights",
+    action: "Create the missing users, groups or permissions again; correct or confirm each changed access right.",
     evaluate(ctx) {
-      if (!ctx.result.options.includeSystem) return { status: STATUS.NA, remark: SYSTEM_OFF, evidence: [] };
+      if (!ctx.result.options.includeSystem) return { status: STATUS.OFF, remark: SYSTEM_OFF, evidence: [] };
       const rows = ctx.result.objects.filter(isAccount);
       const missing = rows.filter((r) => r.status === "Missing in new");
       const before = rows.filter((r) => r.status !== "Only in new" && isUserOrGroup(r)).length;
       const lost = missing.filter(isUserOrGroup).length;
       const details = missing.length - lost;
+      const accounts = new Set(rows.map((r) => r.newPath));
+      // Only what decides who may do what: the upgrade itself changes other settings of the built-in groups.
+      const rights = ctx.result.properties.filter(
+        (p) =>
+          accounts.has(p.path) &&
+          /^(GroupMembership|PermissionFlags|Permission|Command)$/.test(p.property) &&
+          sevRank(p.severity) <= sevRank("Low"),
+      );
       return {
-        status: missing.length ? STATUS.NOK : before ? STATUS.OK : STATUS.NA,
+        status: missing.length || rights.length ? STATUS.NOK : before ? STATUS.OK : STATUS.NA,
         remark:
           (before
             ? `${plural(before, "user or group", "users and groups")} before the upgrade, ${lost} missing.`
             : "No users or groups in the backup.") +
-          (details ? ` ${plural(details, "permission or user setting", "permissions or user settings")} missing.` : ""),
-        evidence: describe(missing, (r) => `Missing: ${r.path}`),
-        rows: missing,
+          (details ? ` ${plural(details, "permission or user setting", "permissions or user settings")} missing.` : "") +
+          (rights.length ? ` OPEN: ${plural(rights.length, "access right")} different (${someNames(rights.map((p) => p.path))}).` : ""),
+        evidence: [...describe(missing, (r) => `Missing: ${r.path}`), ...describe(rights, propLine)],
+        rows: [...missing, ...rights],
         filter: { tab: "objects", category: "System" },
       };
     },
@@ -716,7 +753,7 @@ export const ADDITIONAL = [
       return {
         status: tabs.length ? STATUS.NOK : STATUS.OK,
         remark: tabs.length
-          ? `Review: ${tabs.map((t) => `${t.label} ${t.rows.length} (${[...new Set(t.rows.map((r) => leaf(where(r))))].slice(0, 6).join(", ")})`).join("; ")}.`
+          ? `Review: ${tabs.map((t) => `${t.label} ${t.rows.length} (${someNames(t.rows.map(where))})`).join("; ")}.`
           : "Every open finding is covered by an item above.",
         evidence: tabs.flatMap((t) => describe(t.rows, (r) => `${t.label}: ${line(r)}`)),
         filter: tabs.length ? { tab: tabs[0].key } : null,
@@ -733,7 +770,11 @@ export function buildChecklist(result) {
   const run = (def) => {
     try {
       const { rows = [], ...item } = def.evaluate(ctx);
-      if (item.status === STATUS.NOK) for (const r of rows) ctx.reported.add(r);
+      if (item.status === STATUS.NOK)
+        for (const r of rows) {
+          ctx.reported.add(r);
+          r.items = [...(r.items || []), def.no];
+        }
       return { no: def.no, group: def.group, text: def.text, action: def.action, filter: null, evidence: [], ...item };
     } catch (e) {
       return {
@@ -750,7 +791,7 @@ export function buildChecklist(result) {
   };
   const items = CHECKLIST.map(run);
   const additional = ADDITIONAL.map(run);
-  const summary = { OK: 0, NOK: 0, "N/A": 0, "Site test": 0 };
+  const summary = { OK: 0, NOK: 0, "N/A": 0, "Site test": 0, "Not checked": 0 };
   for (const i of [...items, ...additional]) summary[i.status]++;
   return { server: result.new.serverName || result.old.serverName || "", items, additional, summary };
 }

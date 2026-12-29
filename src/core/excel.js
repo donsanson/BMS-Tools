@@ -28,6 +28,7 @@ export const STATUS_STYLE = {
   OK: { fill: "FFC9EBD5", font: "FF0B5F2B" },
   NOK: { fill: "FFF8CFCF", font: "FF9B1C1C" },
   "N/A": { fill: "FFE9ECEA", font: "FF4A524D" },
+  "Not checked": { fill: "FFE9ECEA", font: "FF4A524D" },
   "Site test": { fill: "FFFFE9B8", font: "FF7A4A00" },
 };
 

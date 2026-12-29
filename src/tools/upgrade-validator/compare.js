@@ -1,6 +1,6 @@
 // Compares two snapshots (before / after upgrade) and produces report rows.
 
-import { worst, downgrade, sevRank, diffLines, bytesEqual, decodeText, looksLikeText } from "../../core/util.js";
+import { worst, downgrade, sevRank, diffLines, bytesEqual, decodeText, looksLikeText, valueKey } from "../../core/util.js";
 import { BackupError } from "../../core/xbk.js";
 import { buildChecklist, isAccount } from "./checklist.js";
 import { checkPair } from "./pair.js";
@@ -88,6 +88,10 @@ function friendlyType(o) {
 /**
  * @returns {object} result with rows for every report section + summary
  */
+/** Equal, also when one version stores a whole number and the other the same number as a less precise decimal. */
+const sameValue = (a, b) =>
+  a.key === b.key || (!!a.whole !== !!b.whole && typeof a.value === typeof b.value && valueKey(a.value) === valueKey(b.value));
+
 export async function compareSnapshots(oldS, newS, options = {}, onProgress = () => {}) {
   const opt = { ...DEFAULT_OPTIONS, ...options };
   const pair = checkPair(oldS.info, newS.info);
@@ -238,6 +242,23 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
   for (const b of oldS.bindings) boundProps.add(`${pathMap.get(b.subject) ?? b.subject}\u0000${b.property}`);
   for (const b of newS.bindings) boundProps.add(`${b.subject}\u0000${b.property}`);
 
+  // Settings whose type default is another one in the new version: an object that never set them now
+  // works with the new default. The same for every pair of the same types.
+  const defaultsOfTypes = new Map();
+  const changedDefaults = (o, n) => {
+    const types = `${o.type}\u0000${n.type}`;
+    if (!defaultsOfTypes.has(types)) {
+      const isSet = (v) => v.defined && v.source === "default" && v.key !== "null" && v.key !== "s:" && !v.timestamp;
+      const bare = (x) => ({ id: null, type: x.type }); // no object: its type only
+      const differs = (name) => {
+        const [a, b] = [oldS.effective(bare(o), name), newS.effective(bare(n), name)];
+        return !VOLATILE.has(name) && isSet(a) && isSet(b) && !sameValue(a, b);
+      };
+      defaultsOfTypes.set(types, oldS.typeSettings(o).filter(differs));
+    }
+    return defaultsOfTypes.get(types);
+  };
+
   // ---------------- properties ----------------
   await tick("Comparing property values");
   const propertyRows = [];
@@ -245,6 +266,8 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
   for (const { o, n } of pairs) {
     if (o.category === "Server" && !opt.includeServer) continue;
     const names = new Set([...oldS.propNames(o), ...newS.propNames(n)]);
+    const onlyDefault = new Set(o.category === "System" ? [] : changedDefaults(o, n).filter((name) => !names.has(name)));
+    for (const name of onlyDefault) names.add(name);
     const rowsFor = [];
     // Description is a property too as far as the engineer is concerned.
     rowsFor.push({
@@ -278,6 +301,9 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
           status = "Forced in new";
           sev = "High";
           note = "Value is forced/overridden after the upgrade";
+        } else if (b.key === SWITCHES[name]?.[0] && !bound) {
+          [, status, note] = SWITCHES[name];
+          sev = "High";
         }
       } else if (!b.defined) {
         if (name.endsWith("[Forced]")) {
@@ -297,7 +323,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
           sev = cls === 6 ? "Medium" : "High";
           note = "Configured before the upgrade; property no longer exists";
         }
-      } else if (a.key === b.key) {
+      } else if (sameValue(a, b)) {
         status = "Match";
         sev = "OK";
         const bothSet = a.source !== "default" && b.source !== "default" && a.key !== "null";
@@ -317,7 +343,11 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
       } else {
         status = "Mismatch";
         const oldUnset = a.source === "default" || a.key === "null";
-        if (a.timestamp || b.timestamp || VOLATILE.has(name)) {
+        if (onlyDefault.has(name)) {
+          status = "Default changed";
+          sev = "Low";
+          note = "Never set: works with the default of the new version, which is another one";
+        } else if (((a.timestamp || b.timestamp) && cls === 6) || VOLATILE.has(name)) {
           sev = "Info";
           note = "Volatile value (timestamp/counter) - expected to change";
         } else if (o.category === "Server" && HARDWARE_IDENTITY.test(name)) {
@@ -326,6 +356,9 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
         } else if (b.key === SWITCHES[name]?.[0] && !bound) {
           [, status, note] = SWITCHES[name];
           sev = "High";
+        } else if (name.endsWith("[Forced]")) {
+          sev = "High";
+          note = "Forced before the upgrade too, to another value";
         } else if (cls !== 6 && (a.key === "null" || a.key === "s:") && a.source !== "object") {
           sev = "Info";
           note = "Not set before the upgrade; filled in by the new version";
@@ -335,6 +368,9 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
         } else if (cls === 6 && oldUnset) {
           sev = "Info";
           note = "No value was stored before the upgrade";
+        } else if (cls === 6 && a.input && / Programs$/.test(o.category)) {
+          sev = "Medium";
+          note = "Entered value of a program input (no binding writes it)";
         } else if (cls === 6 && o.category === "BACnet" && /^(Value|RelinquishDefault)$/.test(name)) {
           sev = "Medium";
           note = "Stored BACnet value differs - check it if it was entered by hand";
@@ -349,7 +385,8 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
           sev = "High";
           note = "Configuration value differs";
         }
-        if (a.source === "default" && b.source !== "default") note = (note ? note + "; " : "") + "Old value is the type default";
+        if (a.source === "default" && b.source !== "default" && status === "Mismatch")
+          note = (note ? note + "; " : "") + "Old value is the type default";
         if (b.source === "default" && a.source !== "default") note = (note ? note + "; " : "") + "New value fell back to the type default";
       }
       sev = sysAdj(o, sev);
@@ -371,6 +408,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
         severity: sev,
         notes: note,
         bound,
+        entered: !!a.input && !bound,
         live: bound || VOLATILE.has(name),
       });
     }
@@ -395,6 +433,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
     newB.get(k).push(b);
   }
   const fmtT = (b, mapped) => `${mapped ? mapPath(b.target) : b.target}${b.targetProperty ? ":" + b.targetProperty : ""}`;
+  const keptObjects = new Set(pairs.map((p) => p.n.path));
   const bindingRows = [];
   for (const k of new Set([...oldB.keys(), ...newB.keys()])) {
     const ol = oldB.get(k) || [],
@@ -415,6 +454,10 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
       status = "Only in new";
       sev = "Info";
       note = "Binding added after the upgrade";
+      if (keptObjects.has(subject)) {
+        sev = "Medium";
+        note = "Binding added to an object that was there before the upgrade: its value now comes from the source";
+      }
     } else if (oT.join("|") === nT.join("|")) {
       status = "Match";
       sev = "OK";
@@ -468,6 +511,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
       status,
       severity: sev,
       notes: note,
+      addedToKept: status === "Only in new" && keptObjects.has(subject),
     });
   }
   bindingRows.sort((x, y) => x.subject.localeCompare(y.subject) || x.property.localeCompare(y.property));
@@ -509,6 +553,7 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
       if (a.kind === "Script") {
         if (a.text === null || b.text === null) {
           sev = worst(sev, "Medium");
+          if (status === "Identical") status = "Content unavailable";
           checks.push("Script source could not be decoded");
         } else if (a.text === b.text) checks.push(`Script source identical (${a.text.split("\n").length} lines)`);
         else {
@@ -520,6 +565,11 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
         }
       }
       const keys = new Set([...Object.keys(a.files), ...Object.keys(b.files)]);
+      if (!keys.size && a.kind !== "Script") {
+        sev = worst(sev, "Medium");
+        if (status === "Identical") status = "Content unavailable";
+        checks.push("no content in either backup: compare it in WorkStation");
+      }
       for (const f of [...keys].sort()) {
         const x = a.files[f],
           y = b.files[f];
@@ -653,6 +703,15 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
     );
   const pOld = phs(oldS),
     pNew = phs(newS);
+  const usersOf = (s) => {
+    const users = new Map();
+    for (const b of s.bindings) {
+      if (!users.has(b.target)) users.set(b.target, []);
+      users.get(b.target).push(`${b.subject} · ${b.property}`);
+    }
+    return users;
+  };
+  const [oldUsers, newUsers] = [usersOf(oldS), usersOf(newS)];
   const referenceRows = [];
   for (const p of new Set([...pOld.keys(), ...pNew.keys()])) {
     const inO = pOld.has(p),
@@ -670,12 +729,14 @@ export async function compareSnapshots(oldS, newS, options = {}, onProgress = ()
       sev = "Info";
     }
     const ref = pNew.get(p) || pOld.get(p);
+    const users = (inN ? newUsers : oldUsers).get(p) || [];
     referenceRows.push({
       category: ref.category,
       path: p,
       status,
       severity: sysAdj(ref, sev),
-      notes: "A binding or reference points to this path but no object exists there",
+      used: users.length > 0,
+      notes: `No object exists at this path. ${users.length ? `Used by ${users.join("; ")}` : "No binding uses it: a left-over, or a link inside a graphic, chart or list"}`,
     });
   }
   referenceRows.sort((x, y) => sevRank(x.severity) - sevRank(y.severity) || x.path.localeCompare(y.path));

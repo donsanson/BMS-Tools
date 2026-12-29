@@ -125,7 +125,7 @@ test("server settings are left out unless asked for, and the result says so", as
   assert.equal(r.options.includeServer, false);
   assert.equal(r.verdict, "PASS");
   assert.deepEqual(nok(r), []);
-  assert.equal(item(r, "1").status, "N/A");
+  assert.equal(item(r, "1").status, "Not checked");
   assert.match(item(r, "1").remark, /^Not compared: .*Version 1\.9\.2\.45 → 7\.1\.1\.132/);
   assert.equal(r.properties.filter((p) => p.category === "Server").length, 0);
   assert.match(item(r, "18").remark, /1 binding read from other servers \(AS9 1\), unchanged/);
@@ -151,7 +151,7 @@ test("a Modbus device that became another type is named in items 13 and 14", asy
   const same = { meter: "modbus.network.MasterDevice" };
   const r = await run(same, { meter: "modbus.network.TCPDevice", meterIp: "127.0.0.1", meterFolder: "system.base.Folder" });
   assert.deepEqual(nok(r), ["13", "14"]);
-  assert.match(item(r, "13").remark, /Meter \(MasterDevice → TCPDevice\)/);
+  assert.match(item(r, "13").remark, /Meter \(MasterDevice → TCPDevice, IPAddress 127\.0\.0\.1/);
   assert.ok(item(r, "14").evidence.some((e) => e.includes("127.0.0.1")));
   const folder = r.objects.find((o) => o.path === "/Meter/Points");
   assert.equal(folder.severity, "OK", "the upgrade turns Modbus folders into plain folders");

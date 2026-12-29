@@ -58,6 +58,7 @@ export function buildPointSummary(result, pairs, missing, added) {
     const bLost = binds.filter((b) => b.status === "Missing in new").length;
     const bChanged = binds.filter((b) => b.status === "Source changed").length;
     const bUnresolved = binds.filter((b) => /unresolved/i.test(b.status) || /does not resolve/i.test(b.notes)).length;
+    const bKnown = binds.filter((b) => /unresolved before and after/i.test(b.notes)).length;
     const oRow = objSev.get(path);
 
     let sev = oRow ? oRow.severity : "OK";
@@ -84,6 +85,7 @@ export function buildPointSummary(result, pairs, missing, added) {
     if (bLost) notes.push(`${bLost} binding(s) lost`);
     if (bChanged) notes.push(`${bChanged} binding(s) re-pointed`);
     if (bUnresolved) notes.push(`${bUnresolved} binding(s) do not resolve`);
+    if (bKnown) notes.push(`${bKnown} binding(s) do not resolve (also before the upgrade)`);
 
     rows.push({
       category: ref.category,

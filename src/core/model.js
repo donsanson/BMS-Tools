@@ -14,6 +14,9 @@ const PLATFORM_MEMBERS = [
   "Zoning",
   "VariableUpdateMode",
 ];
+// Property.ParameterFlags, as found on the inputs (bound or not) and outputs of real programs.
+const PROGRAM_VARIABLE = 0x20000;
+const READ_ONLY = 0x1;
 const SI_PREFIX = { "-12": "p", "-9": "n", "-6": "µ", "-3": "m", "-2": "c", "-1": "d", 1: "da", 2: "h", 3: "k", 6: "M", 9: "G" };
 
 function rows(db, sql, params = []) {
@@ -137,8 +140,9 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
         return { display: v ? "True" : "False", key: v ? "n:1" : "n:0", value: !!v };
       }
       const en = Number.isInteger(v) ? enumName(typeName, v) : undefined;
-      if (en !== undefined) return { display: `${en} (${v})`, key: "n:" + v, value: v };
-      return { display: prettyNumber(v, typeName), key: valueKey(v), value: v };
+      if (en !== undefined) return { display: en.endsWith(`(${v})`) ? en : `${en} (${v})`, key: "n:" + v, value: v };
+      const whole = dataType === 1 || dataType === 2 || dataType === 3;
+      return { display: prettyNumber(v, typeName), key: valueKey(v, whole), value: v, whole };
     }
     return { display: String(v), key: valueKey(v), value: v };
   };
@@ -153,6 +157,10 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
     return decode(6, null, null, text, false, typeName);
   };
 
+  // A version without this column only loses the knowledge which program variables are inputs.
+  const flagsColumn = rows(db, "select 1 from pragma_table_info('Property') where name='ParameterFlags'").length
+    ? "ParameterFlags"
+    : "null";
   const propDefs = (type) => {
     if (!type) return new Map();
     if (type.props) return type.props;
@@ -160,10 +168,10 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
     const load = (t) => {
       for (const r of rows(
         db,
-        "select Name, DisplayName, PropertyClass, TypeName, UnitId, InitValue, InitValueDataType, IsInitValueNull, VRTInitValue, VRTInitValueDataType, IsVRTInitValueNull from Property where ObjectTypeId=?",
+        `select Name, DisplayName, PropertyClass, TypeName, UnitId, InitValue, InitValueDataType, IsInitValueNull, VRTInitValue, VRTInitValueDataType, IsVRTInitValueNull, ${flagsColumn} from Property where ObjectTypeId=?`,
         [t.id],
       )) {
-        const [name, disp, cls, tn, unit, iv, ivdt, ivnull, vrt, vrtdt, vrtnull] = r;
+        const [name, disp, cls, tn, unit, iv, ivdt, ivnull, vrt, vrtdt, vrtnull, flags] = r;
         if (m.has(name)) continue;
         const useVrt = cls === 6 && !vrtnull && vrt !== null;
         m.set(name, {
@@ -172,6 +180,8 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
           cls,
           typeName: tn,
           unitId: unit,
+          // A variable of a program itself that others may write: its inputs, not its outputs.
+          input: cls === 6 && (flags & PROGRAM_VARIABLE) !== 0 && (flags & READ_ONLY) === 0,
           dflt: useVrt ? decodeDefault(vrt, vrtdt, false, tn) : decodeDefault(iv, ivdt, ivnull, tn),
         });
       }
@@ -321,7 +331,7 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
   const effective = (o, name) => {
     const inst = props.get(o.id)?.get(name);
     const def = propDefs(typeOf(o.type)).get(name);
-    if (inst) return { ...inst, display: inst.display, label: def?.display || name, defined: true };
+    if (inst) return { ...inst, display: inst.display, label: def?.display || name, input: !!def?.input, defined: true };
     if (name.endsWith(" [Forced]")) return { defined: false, display: "(not forced)", key: "notforced", label: name };
     if (def)
       return {
@@ -420,6 +430,8 @@ export async function loadSnapshot(backup, onProgress = () => {}) {
     bindings,
     content,
     effective,
+    /** Names of the settings the type of an object defines, set or not. */
+    typeSettings: (o) => [...propDefs(typeOf(o.type)).values()].filter((d) => d.cls !== 6).map((d) => d.name),
     propNames: (o) => new Set(props.get(o.id)?.keys() || []),
     propClassName: (cls) => PROPERTY_CLASS[cls] ?? (cls === undefined ? "" : String(cls)),
     typeOf,

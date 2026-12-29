@@ -15,8 +15,9 @@ import { TABS } from "./tables.js";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const PAGE = 300;
-const STAMP_CLASS = { [STATUS.OK]: "OK", [STATUS.NOK]: "NOK", [STATUS.NA]: "NA", [STATUS.SITE]: "SITE" };
-const STAMP_ICON = { [STATUS.OK]: "check", [STATUS.NOK]: "x", [STATUS.NA]: "minus", [STATUS.SITE]: "site" };
+const STAMP_CLASS = { [STATUS.OK]: "OK", [STATUS.NOK]: "NOK", [STATUS.NA]: "NA", [STATUS.SITE]: "SITE", [STATUS.OFF]: "NA" };
+const EVIDENCE_SHOWN = 60; // lines per item on the screen; the report holds all
+const STAMP_ICON = { [STATUS.OK]: "check", [STATUS.NOK]: "x", [STATUS.NA]: "minus", [STATUS.SITE]: "site", [STATUS.OFF]: "minus" };
 
 const sevBadge = (s) => html`<span class="badge sev-${s}">${s}</span>`;
 const stamp = (s) =>
@@ -413,7 +414,7 @@ export function createView(root, shell) {
       const s = cl.summary;
       render(
         tally,
-        html`${[STATUS.OK, STATUS.NOK, STATUS.SITE, STATUS.NA].map((k) => html`<span class="uv-tally-item uv-tally-${STAMP_CLASS[k]}">${icon(STAMP_ICON[k])}<b>${s[k]}</b> ${k}</span>`)}`,
+        html`${[STATUS.OK, STATUS.NOK, STATUS.SITE, STATUS.NA, STATUS.OFF].map((k) => html`<span class="uv-tally-item uv-tally-${STAMP_CLASS[k]}">${icon(STAMP_ICON[k])}<b>${s[k]}</b> ${k}</span>`)}`,
       );
     } else render(tally, html`<span class="muted">18 criteria, evaluated when you validate.</span>`);
 
@@ -441,7 +442,8 @@ export function createView(root, shell) {
                     ${
                       it.evidence?.length
                         ? html`<ul>
-                            ${it.evidence.map((e) => html`<li>${e}</li>`)}
+                            ${it.evidence.slice(0, EVIDENCE_SHOWN).map((e) => html`<li>${e}</li>`)}
+                            ${it.evidence.length > EVIDENCE_SHOWN ? html`<li>… and ${it.evidence.length - EVIDENCE_SHOWN} more, all in the Excel report</li>` : ""}
                           </ul>`
                         : html`<p class="muted">No exceptions found.</p>`
                     }

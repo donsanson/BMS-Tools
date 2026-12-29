@@ -33,13 +33,17 @@ export function canonXml(s) {
     .trim();
 }
 
-/** Canonical comparison key for a value already decoded to a JS value. */
-export function valueKey(v) {
+/**
+ * Canonical comparison key for a value already decoded to a JS value.
+ * `whole`: stored as a whole number, so every digit counts (device instances, registers).
+ */
+export function valueKey(v, whole = false) {
   if (v === null || v === undefined) return "null";
   // SBO stores some booleans as integers (1/0); EBO stores True/False.
   if (typeof v === "boolean") return v ? "n:1" : "n:0";
   if (typeof v === "number") {
     if (!Number.isFinite(v)) return "n:" + String(v);
+    if (Number.isInteger(v) && (whole || Math.abs(v) <= 2 ** 24)) return "n:" + v; // a float32 holds these exactly
     // Float32 vs double storage of the same configured value must match.
     return "n:" + String(Number(v.toPrecision(6)));
   }
