@@ -1,2 +1,2 @@
 /** Version of the suite: shown in the header and written into every report. Keep equal to package.json. */
-export const APP_VERSION = "2.8.1";
+export const APP_VERSION = "2.9.0";

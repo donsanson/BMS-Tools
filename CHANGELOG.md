@@ -4,6 +4,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-29
+
 ### Added
 
 - **Script to Function Block**, a new tool: converts Script programs (WorkStation exports or text) into Function Block programs. Each program gives the `.aut` for the Function Block Editor, a report with what to bind and the logic of every block, and the EBO import file; all together in one zip. It gives the same logic as the desktop S2FB converter, drawn the way engineers do: a section per output, inputs beside the block that uses them, few crossing wires, none over a block. On and Off at two limits is one `HYST` block. Before it gives any, the diagram runs next to the script for 3,000 cycles in the Program Tester's simulators: a program that differs is Failed, with the cycle and the inputs, and one with a point only a person can judge (a Public variable kept inside, a PIDA block, an output that never changed) is Check. What cannot be converted for certain is refused, with its line. It also takes existing Function Block programs out of `.aut` files, XML exports and server backups, unchanged, with a report and a picture.
